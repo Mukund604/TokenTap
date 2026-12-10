@@ -264,7 +264,7 @@ extension Defaults.Keys {
     static let showActiveTokensOnly = Key<Bool>("showActiveTokensOnly", default: false)
     static let openRouterApiKey = Key<String>("openRouterApiKey", default: "")
     static let leaderboardSyncEnabled = Key<Bool>("leaderboardSyncEnabled", default: false)
-    static let leaderboardEndpointURL = Key<String>("leaderboardEndpointURL", default: "")
+    static let leaderboardEndpointURL = Key<String>("leaderboardEndpointURL", default: "https://leaderboard-api-production-a770cbb7.up.railway.app")
     static let leaderboardAnonKey = Key<String>("leaderboardAnonKey", default: "")
     static let leaderboardDeviceID = Key<String>("leaderboardDeviceID", default: "")
     static let leaderboardWriteSecret = Key<String>("leaderboardWriteSecret", default: "")
