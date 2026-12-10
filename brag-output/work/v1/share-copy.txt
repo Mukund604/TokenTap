@@ -1,0 +1,1 @@
+My MacBook notch has a pulse now. I customized the open-source Boring Notch so it shows live heart rate from my Fitbit Air, right next to my music and synced lyrics, then charts my whole day when it opens. Should I open source it? Tell me in the comments if you'd use it.

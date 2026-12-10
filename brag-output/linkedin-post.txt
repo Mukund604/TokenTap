@@ -1,0 +1,11 @@
+Live heart rate, in my MacBook's notch. 🫀
+
+I built a Mac app that turns the notch into a little dynamic island that knows how I'm doing. Works with Apple Watch and Google Fitbit.
+
+Everything stays on my Mac. Today's readings only, cleared at midnight. Switch it off in Settings anytime to save battery.
+
+Built with Swift, SwiftUI and CoreBluetooth, on top of the open-source Boring Notch.
+
+Should I open source it? Tell me in the comments 👇
+
+#AI #BuildWithAI #macOS #Swift #SwiftUI #OpenSource #BuildInPublic #AppleWatch #Fitbit #HealthTech

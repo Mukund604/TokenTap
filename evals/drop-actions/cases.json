@@ -1,0 +1,106 @@
+[
+  {
+    "id": "flight-email",
+    "kind": "Email",
+    "expect": "calendarEvent",
+    "text": "Your trip confirmation\n\nUnited Airlines flight UA 1542\nSan Francisco (SFO) to New York (JFK)\nSaturday, November 14, 2026\nDeparts 7:05 AM, arrives 3:40 PM\nConfirmation code: K7Q2LM",
+    "expectDate": "2026-11-14 07:05"
+  },
+  {
+    "id": "dentist-text",
+    "kind": "Text",
+    "expect": "calendarEvent",
+    "text": "Hi Mukund, this is a reminder of your dental cleaning with Dr. Patel on Tuesday, November 10 at 2:30 PM at 450 Sutter St, San Francisco. Reply C to confirm.",
+    "expectDate": "2026-11-10 14:30"
+  },
+  {
+    "id": "electric-bill",
+    "kind": "PDF",
+    "expect": "reminder",
+    "text": "PG&E Energy Statement\nAccount 4471-22\nAmount due: $86.40\nPayment due by November 20, 2026\nPay online at pge.com",
+    "expectDate": "2026-11-20"
+  },
+  {
+    "id": "team-sync",
+    "kind": "Text",
+    "expect": "calendarEvent",
+    "text": "Can we do a quick sync on the eval results tomorrow at 3pm? 30 minutes, I'll send a Zoom link."
+  },
+  {
+    "id": "assignment",
+    "kind": "Text",
+    "expect": "reminder",
+    "text": "CSE 253 homework 4 is due Thursday at 11:59 PM. Submit your notebook on Canvas."
+  },
+  {
+    "id": "book-list",
+    "kind": "Text",
+    "expect": "note",
+    "text": "Books people recommended: Designing Data-Intensive Applications, The Pragmatic Programmer, Thinking in Systems, A Philosophy of Software Design."
+  },
+  {
+    "id": "wifi-info",
+    "kind": "Image",
+    "expect": "note",
+    "text": "Guest Wi-Fi\nNetwork: Cafe-Guest\nPassword: espresso2026"
+  },
+  {
+    "id": "dinner-plan",
+    "kind": "Text",
+    "expect": "calendarEvent",
+    "text": "Dinner at Nopa this Saturday 8pm, table for 4 under Ojha. 560 Divisadero St."
+  },
+  {
+    "id": "car-registration",
+    "kind": "Text",
+    "expect": "reminder",
+    "text": "Don't forget to renew the car registration before December 1.",
+    "expectDate": "2026-12-01"
+  },
+  {
+    "id": "idea",
+    "kind": "Text",
+    "expect": "note",
+    "text": "Idea: notch shows how long until my next meeting as a thin bar that shrinks."
+  },
+  {
+    "id": "resume",
+    "kind": "PDF",
+    "expect": "keep",
+    "text": "Jordan Lee\nSoftware Engineer \u00b7 jordan.lee@example.com \u00b7 Seattle, WA\n\nEducation\nUniversity of Washington, MS in Computer Science, Sep 2022 \u2013 Jun 2024\nOregon State University, BS in Computer Science, Sep 2018 \u2013 Jun 2022\n\nExperience\nAcme Robotics, Machine Learning Engineer, Jul 2024 \u2013 Present\n- Built a real-time anomaly detection service handling 2M events per day\n- Cut model training time by 40% with mixed-precision training and data caching\n- Led migration of inference to Kubernetes with autoscaling\nNorthwind Analytics, Software Engineering Intern, Jun 2023 \u2013 Sep 2023\n- Wrote ETL pipelines in Python and SQL for 30+ customer datasets\n- Added data quality checks that caught 95% of schema errors before load\n\nProjects\nTrail Planner (Swift, MapKit), Jan 2023 \u2013 Apr 2023: iOS app recommending hikes by weather and difficulty\nPaper Summarizer (Python, PyTorch), Oct 2022 \u2013 Dec 2022: fine-tuned a small model to summarize research papers\n\nSkills\nPython, Swift, SQL, PyTorch, Kubernetes, Docker, AWS, Git\n\nAwards\nDean's List, 2019, 2020, 2021\nHackathon winner, Cascadia Hacks, March 2021"
+  },
+  {
+    "id": "receipt",
+    "kind": "Email",
+    "expect": "keep",
+    "text": "Your order has been delivered\n\nOrder #114-2290 placed on October 12, 2026\nDelivered October 15, 2026\n\nUSB-C charging cable (2 m) x1  $19.99\nLaptop sleeve, 14 inch x1  $34.00\nSubtotal $53.99, tax $4.72, total $58.71\nPaid with card ending 4417"
+  },
+  {
+    "id": "article",
+    "kind": "Link",
+    "expect": "keep",
+    "text": "How we cut our build times in half\n\nPublished March 3, 2025 by the platform team\n\nLast year our main app took 22 minutes to build on CI. After profiling, we found most of the time went to recompiling unchanged modules. We introduced remote caching in April 2024 and split the monolith into 40 modules over the summer. By January 2025, median build time fell to 9 minutes. Here is what worked, what did not, and what we would do differently."
+  },
+  {
+    "id": "ask-reminder-day-before",
+    "kind": "Email",
+    "expect": "reminder",
+    "request": "remind me the day before at 9am",
+    "expectDate": "2026-11-13 09:00",
+    "text": "Your trip confirmation\n\nUnited Airlines flight UA 1542\nSan Francisco (SFO) to New York (JFK)\nSaturday, November 14, 2026\nDeparts 7:05 AM, arrives 3:40 PM\nConfirmation code: K7Q2LM"
+  },
+  {
+    "id": "ask-resume-reminder",
+    "kind": "PDF",
+    "expect": "reminder",
+    "request": "remind me to update this on Friday",
+    "text": "Jordan Lee\nSoftware Engineer \u00b7 jordan.lee@example.com \u00b7 Seattle, WA\n\nEducation\nUniversity of Washington, MS in Computer Science, Sep 2022 \u2013 Jun 2024\nOregon State University, BS in Computer Science, Sep 2018 \u2013 Jun 2022\n\nExperience\nAcme Robotics, Machine Learning Engineer, Jul 2024 \u2013 Present\n- Built a real-time anomaly detection service handling 2M events per day\n- Cut model training time by 40% with mixed-precision training and data caching\n- Led migration of inference to Kubernetes with autoscaling\nNorthwind Analytics, Software Engineering Intern, Jun 2023 \u2013 Sep 2023\n- Wrote ETL pipelines in Python and SQL for 30+ customer datasets\n- Added data quality checks that caught 95% of schema errors before load\n\nProjects\nTrail Planner (Swift, MapKit), Jan 2023 \u2013 Apr 2023: iOS app recommending hikes by weather and difficulty\nPaper Summarizer (Python, PyTorch), Oct 2022 \u2013 Dec 2022: fine-tuned a small model to summarize research papers\n\nSkills\nPython, Swift, SQL, PyTorch, Kubernetes, Docker, AWS, Git\n\nAwards\nDean's List, 2019, 2020, 2021\nHackathon winner, Cascadia Hacks, March 2021"
+  },
+  {
+    "id": "ask-flight-note",
+    "kind": "Email",
+    "expect": "note",
+    "request": "just save the confirmation code as a note",
+    "text": "Your trip confirmation\n\nUnited Airlines flight UA 1542\nSan Francisco (SFO) to New York (JFK)\nSaturday, November 14, 2026\nDeparts 7:05 AM, arrives 3:40 PM\nConfirmation code: K7Q2LM"
+  }
+]

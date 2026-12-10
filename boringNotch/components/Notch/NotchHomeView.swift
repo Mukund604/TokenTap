@@ -2,616 +2,617 @@
 //  NotchHomeView.swift
 //  boringNotch
 //
-//  Created by Hugo Persson on 2024-08-18.
-//  Modified by Harsh Vardhan Goswami & Richard Kunkli & Mustafa Ramadan
+//  Obsidian Glass live AI token tracker & leaderboard.
 //
 
-import Combine
 import Defaults
 import SwiftUI
 
-// MARK: - Music Player Components
-
-struct MusicPlayerView: View {
-    @EnvironmentObject var vm: BoringViewModel
-    let albumArtNamespace: Namespace.ID
-
-    var body: some View {
-        HStack {
-            AlbumArtView(vm: vm, albumArtNamespace: albumArtNamespace).padding(.all, 5)
-            MusicControlsView().drawingGroup().compositingGroup()
-        }
-    }
+enum TokenCardMode: String, CaseIterable {
+    case usage = "Usage"
+    case ranks = "Ranks"
 }
 
-struct AlbumArtView: View {
-    @ObservedObject var musicManager = MusicManager.shared
-    @ObservedObject var vm: BoringViewModel
-    let albumArtNamespace: Namespace.ID
-
-    var body: some View {
-        let cornerRadius = Defaults[.cornerRadiusScaling]
-            ? MusicPlayerImageSizes.cornerRadiusInset.opened
-            : MusicPlayerImageSizes.cornerRadiusInset.closed
-
-        Button(action: musicManager.openMusicApp) {
-            ZStack(alignment: .bottomTrailing) {
-                artwork(cornerRadius: cornerRadius)
-                    .matchedGeometryEffect(id: "albumArt", in: albumArtNamespace)
-                    .overlay(glowOverlay(cornerRadius: cornerRadius))
-                    .contentShape(RoundedRectangle(cornerRadius: cornerRadius, style: .continuous))
-
-                appIconOverlay
-            }
-        }
-        .buttonStyle(.plain)
-        // simple scale animation instead of custom PhaseAnimator
-        .scaleEffect(musicManager.isPlaying ? 1.03 : 1.0)
-        .animation(.spring(response: 0.4, dampingFraction: 0.75, blendDuration: 0), value: musicManager.isPlaying)
-    }
-
-    private func artwork(cornerRadius: CGFloat) -> some View {
-        GeometryReader { geo in
-            Image(nsImage: musicManager.albumArt)
-                .resizable()
-                .scaledToFill()
-                .frame(width: geo.size.width, height: geo.size.width)
-                .clipped()
-                .cornerRadius(cornerRadius, antialiased: true)
-                // keep a simple opacity transition when artwork updates
-                .id(musicManager.albumArt) // ensure SwiftUI considers this a content change
-                .transition(.opacity)
-                .animation(.easeInOut(duration: 0.28), value: musicManager.albumArt)
-        }
-        .aspectRatio(1, contentMode: .fit)
-        .drawingGroup(opaque: false)
-    }
-
-    private func glowOverlay(cornerRadius: CGFloat) -> some View {
-        Group {
-            if Defaults[.lightingEffect] {
-                RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
-                    .fill(Color(nsColor: musicManager.avgColor).opacity(musicManager.isPlaying ? 0.25 : 0.0))
-                    .blur(radius: 24)
-                    .scaleEffect(1.06)
-                    .allowsHitTesting(false)
-                    .animation(.easeInOut(duration: 0.25), value: musicManager.isPlaying)
-            } else {
-                EmptyView()
-            }
-        }
-            }
-
-    private var albumArtBackground: some View {
-        Image(nsImage: musicManager.albumArt)
-            .resizable()
-            .clipped()
-            .clipShape(
-                RoundedRectangle(
-                    cornerRadius: Defaults[.cornerRadiusScaling]
-                        ? MusicPlayerImageSizes.cornerRadiusInset.opened
-                        : MusicPlayerImageSizes.cornerRadiusInset.closed)
-            )
-            .aspectRatio(1, contentMode: .fit)
-            .scaleEffect(x: 1.3, y: 1.4)
-            .rotationEffect(.degrees(92))
-            .blur(radius: 40)
-            .opacity(musicManager.isPlaying ? 0.5 : 0)
-    }
-
-    private var albumArtButton: some View {
-        ZStack {
-            Button {
-                musicManager.openMusicApp()
-            } label: {
-                ZStack(alignment:.bottomTrailing) {
-                    albumArtImage
-                    appIconOverlay
-                }
-            }
-            .buttonStyle(PlainButtonStyle())
-            .scaleEffect(musicManager.isPlaying ? 1 : 0.85)
-            
-            albumArtDarkOverlay
-        }
-    }
-
-    private var albumArtDarkOverlay: some View {
-        Rectangle()
-            .aspectRatio(1, contentMode: .fit)
-            .foregroundColor(Color.black)
-            .opacity(musicManager.isPlaying ? 0 : 0.8)
-            .blur(radius: 50)
-    }
-                
-
-    private var albumArtImage: some View {
-        Image(nsImage: musicManager.albumArt)
-            .resizable()
-            .aspectRatio(1, contentMode: .fit)
-            .matchedGeometryEffect(id: "albumArt", in: albumArtNamespace)
-        .clipped()
-        .clipShape(
-            RoundedRectangle(
-                cornerRadius: Defaults[.cornerRadiusScaling]
-                    ? MusicPlayerImageSizes.cornerRadiusInset.opened
-                    : MusicPlayerImageSizes.cornerRadiusInset.closed)
-        )
-    }
-
-    @ViewBuilder
-    private var appIconOverlay: some View {
-        if vm.notchState == .open && !musicManager.usingAppIconForArtwork {
-            AppIcon(for: musicManager.bundleIdentifier ?? "com.apple.Music")
-                .resizable()
-                .aspectRatio(contentMode: .fill)
-                .frame(width: 30, height: 30)
-                .offset(x: 10, y: 10)
-                .transition(.scale.combined(with: .opacity))
-                .zIndex(2)
-        }
-    }
-}
-
-struct MusicControlsView: View {
-    @ObservedObject var musicManager = MusicManager.shared
-        @EnvironmentObject var vm: BoringViewModel
-        @ObservedObject var webcamManager = WebcamManager.shared
-    @State private var sliderValue: Double = 0
-    @State private var dragging: Bool = false
-    @State private var lastDragged: Date = .distantPast
-    @Default(.musicControlSlots) private var slotConfig
-    @Default(.musicControlSlotLimit) private var slotLimit
-
-    var body: some View {
-        VStack(alignment: .leading) {
-            songInfoAndSlider
-            slotToolbar
-        }
-        .buttonStyle(PlainButtonStyle())
-    }
-
-    private var songInfoAndSlider: some View {
-        GeometryReader { geo in
-            VStack(alignment: .leading, spacing: 4) {
-                songInfo(width: geo.size.width)
-                musicSlider
-            }
-        }
-        .padding(.top, 10)
-        .padding(.leading, 5)
-    }
-
-    private func songInfo(width: CGFloat) -> some View {
-        VStack(alignment: .leading, spacing: 0) {
-            MarqueeText(
-                $musicManager.songTitle, font: .headline, nsFont: .headline, textColor: .white,
-                frameWidth: width)
-            MarqueeText(
-                $musicManager.artistName,
-                font: .headline,
-                nsFont: .headline,
-                textColor: Defaults[.playerColorTinting]
-                    ? Color(nsColor: musicManager.avgColor)
-                        .ensureMinimumBrightness(factor: 0.6) : .gray,
-                frameWidth: width
-            )
-            .fontWeight(.medium)
-            if Defaults[.enableLyrics] {
-                TimelineView(.animation(minimumInterval: 0.25)) { timeline in
-                    let currentElapsed: Double = {
-                        guard musicManager.isPlaying else { return musicManager.elapsedTime }
-                        let delta = timeline.date.timeIntervalSince(musicManager.timestampDate)
-                        let progressed = musicManager.elapsedTime + (delta * musicManager.playbackRate)
-                        return min(max(progressed, 0), musicManager.songDuration)
-                    }()
-                    let line: String = {
-                        if musicManager.isFetchingLyrics { return "Loading lyrics…" }
-                        if !musicManager.syncedLyrics.isEmpty {
-                            return musicManager.lyricLine(at: currentElapsed)
-                        }
-                        let trimmed = musicManager.currentLyrics.trimmingCharacters(in: .whitespacesAndNewlines)
-                        return trimmed.isEmpty ? "No lyrics found" : trimmed.replacingOccurrences(of: "\n", with: " ")
-                    }()
-                    let isPersian = line.unicodeScalars.contains { scalar in
-                        let v = scalar.value
-                        return v >= 0x0600 && v <= 0x06FF
-                    }
-                    MarqueeText(
-                        .constant(line),
-                        font: .subheadline,
-                        nsFont: .subheadline,
-                        textColor: musicManager.isFetchingLyrics ? .gray.opacity(0.7) : .gray,
-                        frameWidth: width
-                    )
-                    .font(isPersian ? .custom("Vazirmatn-Regular", size: NSFont.preferredFont(forTextStyle: .subheadline).pointSize) : .subheadline)
-                    .lineLimit(1)
-                    .opacity(musicManager.isPlaying ? 1 : 0)
-                    .transition(.opacity.combined(with: .move(edge: .top)))
-                }
-            }
-        }
-    }
-
-    private var musicSlider: some View {
-        TimelineView(.animation(minimumInterval: musicManager.playbackRate > 0 ? 0.1 : nil)) { timeline in
-            MusicSliderView(
-                sliderValue: $sliderValue,
-                duration: $musicManager.songDuration,
-                lastDragged: $lastDragged,
-                color: musicManager.avgColor,
-                dragging: $dragging,
-                currentDate: timeline.date,
-                timestampDate: musicManager.timestampDate,
-                elapsedTime: musicManager.elapsedTime,
-                playbackRate: musicManager.playbackRate,
-                isPlaying: musicManager.isPlaying
-            ) { newValue in
-                MusicManager.shared.seek(to: newValue)
-            }
-            .padding(.top, 5)
-            .frame(height: 36)
-        }
-    }
-
-    private var slotToolbar: some View {
-        let slots = activeSlots
-        return HStack(spacing: 6) {
-            ForEach(Array(slots.enumerated()), id: \.offset) { index, slot in
-                slotView(for: slot)
-                    .frame(alignment: .center)
-            }
-        }
-        .frame(maxWidth: .infinity, alignment: .center)
-    }
-
-    private var activeSlots: [MusicControlButton] {
-        let sanitizedLimit = min(
-            max(slotLimit, MusicControlButton.minSlotCount),
-            MusicControlButton.maxSlotCount
-        )
-        let padded = slotConfig.padded(to: sanitizedLimit, filler: .none)
-        let result = Array(padded.prefix(sanitizedLimit))
-        // If calendar and camera are both visible alongside music, hide the edge slots
-        let shouldHideEdges = Defaults[.showCalendar] && Defaults[.showMirror] && webcamManager.cameraAvailable && vm.isCameraExpanded
-        if shouldHideEdges && result.count >= 5 {
-            return Array(result.dropFirst().dropLast())
-        }
-
-        return result
-    }
-
-    @ViewBuilder
-    private func slotView(for slot: MusicControlButton) -> some View {
-        switch slot {
-        case .shuffle:
-            HoverButton(icon: "shuffle", iconColor: musicManager.isShuffled ? .red : .white, scale: .medium) {
-                MusicManager.shared.toggleShuffle()
-            }
-        case .previous:
-            HoverButton(icon: "backward.fill", scale: .medium) {
-                MusicManager.shared.previousTrack()
-            }
-        case .playPause:
-            HoverButton(icon: musicManager.isPlaying ? "pause.fill" : "play.fill", scale: .large) {
-                MusicManager.shared.togglePlay()
-            }
-        case .next:
-            HoverButton(icon: "forward.fill", scale: .medium) {
-                MusicManager.shared.nextTrack()
-            }
-        case .repeatMode:
-            HoverButton(icon: repeatIcon, iconColor: repeatIconColor, scale: .medium) {
-                MusicManager.shared.toggleRepeat()
-            }
-        case .volume:
-            VolumeControlView()
-        case .favorite:
-            FavoriteControlButton()
-        case .goBackward:
-            HoverButton(icon: "gobackward.15", scale: .medium) {
-                MusicManager.shared.skip(seconds: -15)
-            }
-        case .goForward:
-            HoverButton(icon: "goforward.15", scale: .medium) {
-                MusicManager.shared.skip(seconds: 15)
-            }
-        case .none:
-            Color.clear.frame(height: 1)
-        }
-    }
-
-    private var repeatIcon: String {
-        switch musicManager.repeatMode {
-        case .off:
-            return "repeat"
-        case .all:
-            return "repeat"
-        case .one:
-            return "repeat.1"
-        }
-    }
-
-    private var repeatIconColor: Color {
-        switch musicManager.repeatMode {
-        case .off:
-            return .white
-        case .all, .one:
-            return .red
-        }
-    }
-}
-
-struct FavoriteControlButton: View {
-    @ObservedObject var musicManager = MusicManager.shared
-
-    var body: some View {
-        HoverButton(icon: iconName, iconColor: iconColor, scale: .medium) {
-            MusicManager.shared.toggleFavoriteTrack()
-        }
-        .disabled(!musicManager.canFavoriteTrack)
-        .opacity(musicManager.canFavoriteTrack ? 1 : 0.35)
-    }
-
-    private var iconName: String {
-        musicManager.isFavoriteTrack ? "heart.fill" : "heart"
-    }
-
-    private var iconColor: Color {
-        musicManager.isFavoriteTrack ? .red : .white
-    }
-}
-
-private extension Array where Element == MusicControlButton {
-    func padded(to length: Int, filler: MusicControlButton) -> [MusicControlButton] {
-        if count >= length { return self }
-        return self + Array(repeating: filler, count: length - count)
-    }
-}
-
-// MARK: - Volume Control View
-
-struct VolumeControlView: View {
-    @ObservedObject var musicManager = MusicManager.shared
-    @State private var volumeSliderValue: Double = 0.5
-    @State private var dragging: Bool = false
-    @State private var showVolumeSlider: Bool = false
-    @State private var lastVolumeUpdateTime: Date = Date.distantPast
-    @State private var volumeUpdateTask: Task<Void, Never>?
-    private let volumeUpdateThrottle: Duration = .milliseconds(200)
-    
-    var body: some View {
-        HStack(spacing: 4) {
-            Button(action: {
-                if musicManager.volumeControlSupported {
-                    withAnimation(.easeInOut(duration: 0.12)) {
-                        showVolumeSlider.toggle()
-                    }
-                }
-            }) {
-                Image(systemName: volumeIcon)
-                    .font(.system(size: 14, weight: .medium))
-                    .foregroundColor(musicManager.volumeControlSupported ? .white : .gray)
-            }
-            .buttonStyle(PlainButtonStyle())
-            .disabled(!musicManager.volumeControlSupported)
-            .frame(width: 24)
-
-            if showVolumeSlider && musicManager.volumeControlSupported {
-                CustomSlider(
-                    value: $volumeSliderValue,
-                    range: 0.0...1.0,
-                    color: .white,
-                    dragging: $dragging,
-                    lastDragged: .constant(Date.distantPast),
-                    onValueChange: { newValue in
-                        MusicManager.shared.setVolume(to: newValue)
-                    },
-                    onDragChange: { newValue in
-                        volumeUpdateTask?.cancel()
-                        volumeUpdateTask = Task {
-                            try? await Task.sleep(for: volumeUpdateThrottle)
-                            if !Task.isCancelled {
-                                MusicManager.shared.setVolume(to: newValue)
-                            }
-                        }
-                    }
-                )
-                .frame(width: 48, height: 8)
-                .transition(.scale.combined(with: .opacity))
-            }
-        }
-        .clipped()
-        .onReceive(musicManager.$volume) { volume in
-            if !dragging {
-                volumeSliderValue = volume
-            }
-        }
-        .onReceive(musicManager.$volumeControlSupported) { supported in
-            if !supported {
-                withAnimation(.easeInOut(duration: 0.2)) {
-                    showVolumeSlider = false
-                }
-            }
-        }
-        .onDisappear {
-            volumeUpdateTask?.cancel()
-        }
-    }
-    
-    
-    private var volumeIcon: String {
-        if !musicManager.volumeControlSupported {
-            return "speaker.slash"
-        } else if volumeSliderValue == 0 {
-            return "speaker.slash.fill"
-        } else if volumeSliderValue < 0.33 {
-            return "speaker.1.fill"
-        } else if volumeSliderValue < 0.66 {
-            return "speaker.2.fill"
-        } else {
-            return "speaker.3.fill"
-        }
-    }
-}
-
-// MARK: - Main View
+private let obsidianSurface = Color(red: 0.043, green: 0.047, blue: 0.063) // #0B0C10
+private let obsidianIndigo = Color(red: 0.486, green: 0.549, blue: 1.0)    // #7C8CFF
+private let obsidianViolet = Color(red: 0.655, green: 0.545, blue: 0.980)  // #A78BFA
+private let obsidianAmber = Color(red: 0.961, green: 0.620, blue: 0.043)   // #F59E0B
 
 struct NotchHomeView: View {
     @EnvironmentObject var vm: BoringViewModel
-    @ObservedObject var webcamManager = WebcamManager.shared
-    @ObservedObject var batteryModel = BatteryStatusViewModel.shared
-    @ObservedObject var coordinator = BoringViewCoordinator.shared
-    let albumArtNamespace: Namespace.ID
+    @ObservedObject private var tokenManager = TokenUsageManager.shared
+    @Default(.showActiveTokensOnly) private var showActiveOnly
+    @Default(.showTokenDeltaFlash) private var showTokenDeltaFlash
+    @Default(.leaderboardSyncEnabled) private var leaderboardSyncEnabled
+
+    @Namespace private var navNamespace
+    @State private var mode: TokenCardMode = .usage
+    @State private var window: TokenTimeWindow = .day
+    @State private var hoveredIndex: Int?
+
+    private var isHighUtilization: Bool {
+        tokenManager.fiveHourUtilization >= 0.85
+    }
+
+    private var accentColor: Color {
+        isHighUtilization ? obsidianAmber : obsidianIndigo
+    }
+
+    private var accentSecondary: Color {
+        isHighUtilization ? obsidianAmber : obsidianViolet
+    }
+
+    private var displayedPoints: [DailyTokenPoint] {
+        let all = tokenManager.dailySeries30
+        switch window {
+        case .day:
+            return Array(all.suffix(14))
+        case .week:
+            return Array(all.suffix(7))
+        case .month:
+            return all
+        }
+    }
+
+    private var activePoint: DailyTokenPoint? {
+        guard let hoveredIndex,
+              displayedPoints.indices.contains(hoveredIndex) else { return nil }
+        return displayedPoints[hoveredIndex]
+    }
+
+    private func pointValue(_ point: DailyTokenPoint) -> Int {
+        showActiveOnly ? point.activeTotal : point.total
+    }
+
+    private var headlineTokens: Int {
+        if mode == .usage, let activePoint {
+            return pointValue(activePoint)
+        }
+        return tokenManager.total(for: window, activeOnly: showActiveOnly)
+    }
+
+    private var headlineDisplayString: String {
+        if mode == .usage, activePoint != nil {
+            return NumberFormatter.localizedString(from: NSNumber(value: headlineTokens), number: .decimal)
+        }
+        return TokenUsageManager.formatCompact(headlineTokens)
+    }
+
+    private var resetTimeString: String {
+        guard let reset = tokenManager.fiveHourResetDate else { return "idle" }
+        let remaining = max(0, Int(reset.timeIntervalSinceNow))
+        let hours = remaining / 3600
+        let mins = (remaining % 3600) / 60
+        return hours > 0 ? "\(hours)h \(mins)m" : "\(mins)m"
+    }
+
+    private var windowLabel: String {
+        switch window {
+        case .day: return "1D"
+        case .week: return "1W"
+        case .month: return "1M"
+        }
+    }
 
     var body: some View {
-        Group {
-            if !coordinator.firstLaunch {
-                mainContent
-            }
-        }
-        // simplified: use a straightforward opacity transition
-        .transition(.opacity)
-    }
+        ZStack {
+            obsidianSurface
 
-    private var shouldShowCamera: Bool {
-        Defaults[.showMirror] && webcamManager.cameraAvailable && vm.isCameraExpanded
-    }
-
-    private var mainContent: some View {
-        HStack(alignment: .top, spacing: (shouldShowCamera && Defaults[.showCalendar]) ? 10 : 15) {
-            MusicPlayerView(albumArtNamespace: albumArtNamespace)
-
-            if Defaults[.showCalendar] {
-                CalendarView()
-                    .frame(width: shouldShowCamera ? 170 : 215)
-                    .onHover { isHovering in
-                        vm.isHoveringCalendar = isHovering
-                    }
-                    .environmentObject(vm)
-                    .transition(.opacity)
-            }
-
-            if shouldShowCamera {
-                CameraPreviewView(webcamManager: webcamManager)
-                    .scaledToFit()
-                    .opacity(vm.notchState == .closed ? 0 : 1)
-                    .blur(radius: vm.notchState == .closed ? 20 : 0)
-                    .animation(.interactiveSpring(response: 0.32, dampingFraction: 0.76, blendDuration: 0), value: shouldShowCamera)
-            }
-        }
-        .transition(.asymmetric(insertion: .opacity.combined(with: .move(edge: .top)), removal: .opacity))
-        .blur(radius: vm.notchState == .closed ? 30 : 0)
-    }
-}
-
-struct MusicSliderView: View {
-    @Binding var sliderValue: Double
-    @Binding var duration: Double
-    @Binding var lastDragged: Date
-    var color: NSColor
-    @Binding var dragging: Bool
-    let currentDate: Date
-    let timestampDate: Date
-    let elapsedTime: Double
-    let playbackRate: Double
-    let isPlaying: Bool
-    var onValueChange: (Double) -> Void
-
-
-    var body: some View {
-        VStack {
-            CustomSlider(
-                value: $sliderValue,
-                range: 0...duration,
-                color: Defaults[.sliderColor] == SliderColorEnum.albumArt
-                    ? Color(nsColor: color).ensureMinimumBrightness(factor: 0.8)
-                    : Defaults[.sliderColor] == SliderColorEnum.accent ? .effectiveAccent : .white,
-                dragging: $dragging,
-                lastDragged: $lastDragged,
-                onValueChange: onValueChange
+            RadialGradient(
+                colors: [accentColor.opacity(0.08), .clear],
+                center: .top,
+                startRadius: 0,
+                endRadius: 260
             )
-            .frame(height: 10, alignment: .center)
+            .allowsHitTesting(false)
 
-            HStack {
-                Text(timeString(from: sliderValue))
-                Spacer()
-                Text(timeString(from: duration))
+            VStack(spacing: 0) {
+                topBar
+                    .padding(.horizontal, 18)
+                    .padding(.top, 12)
+
+                if mode == .usage {
+                    usageContent
+                } else {
+                    ranksContent
+                }
             }
-            .fontWeight(.medium)
-            .foregroundColor(
-                Defaults[.playerColorTinting]
-                    ? Color(nsColor: color).ensureMinimumBrightness(factor: 0.6) : .gray
-            )
-            .font(.caption)
         }
-        .onChange(of: currentDate) {
-           guard !dragging, timestampDate.timeIntervalSince(lastDragged) > -1 else { return }
-            sliderValue = MusicManager.shared.estimatedPlaybackPosition(at: currentDate)
-        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .clipShape(RoundedRectangle(cornerRadius: max(cardRadius - 2, 16), style: .continuous))
     }
 
-    func timeString(from seconds: Double) -> String {
-        let totalMinutes = Int(seconds) / 60
-        let remainingSeconds = Int(seconds) % 60
-        let hours = totalMinutes / 60
-        let minutes = totalMinutes % 60
+    // MARK: - Top Bar
 
-        if hours > 0 {
-            return String(format: "%d:%02d:%02d", hours, minutes, remainingSeconds)
-        } else {
-            return String(format: "%d:%02d", minutes, remainingSeconds)
-        }
-    }
-}
-
-struct CustomSlider: View {
-    @Binding var value: Double
-    var range: ClosedRange<Double>
-    var color: Color = .white
-    @Binding var dragging: Bool
-    @Binding var lastDragged: Date
-    var onValueChange: ((Double) -> Void)?
-    var onDragChange: ((Double) -> Void)?
-
-    var body: some View {
-        GeometryReader { geometry in
-            let width = geometry.size.width
-            let height = CGFloat(dragging ? 9 : 5)
-            let rangeSpan = range.upperBound - range.lowerBound
-
-            let progress = rangeSpan == .zero ? 0 : (value - range.lowerBound) / rangeSpan
-            let filledTrackWidth = min(max(progress, 0), 1) * width
-
-            ZStack(alignment: .leading) {
-                Rectangle()
-                    .fill(.gray.opacity(0.3))
-                    .frame(height: height)
-
-                Rectangle()
-                    .fill(color)
-                    .frame(width: filledTrackWidth, height: height)
-            }
-            .cornerRadius(height / 2)
-            .frame(height: 10)
-            .contentShape(Rectangle())
-            .gesture(
-                DragGesture(minimumDistance: 0)
-                    .onChanged { gesture in
-                        withAnimation {
-                            dragging = true
+    private var topBar: some View {
+        HStack(spacing: 10) {
+            HStack(spacing: 2) {
+                ForEach(TokenCardMode.allCases, id: \.self) { item in
+                    let isSelected = mode == item
+                    Button {
+                        withAnimation(.spring(response: 0.28, dampingFraction: 0.86)) {
+                            mode = item
+                            hoveredIndex = nil
                         }
-                        let newValue = range.lowerBound + Double(gesture.location.x / width) * rangeSpan
-                        value = min(max(newValue, range.lowerBound), range.upperBound)
-                        onDragChange?(value)
+                    } label: {
+                        Text(item.rawValue)
+                            .font(.system(size: 13, weight: .medium))
+                            .foregroundStyle(isSelected ? .white.opacity(0.95) : .white.opacity(0.45))
+                            .padding(.horizontal, 12)
+                            .padding(.vertical, 5.5)
+                            .background {
+                                if isSelected {
+                                    RoundedRectangle(cornerRadius: 6, style: .continuous)
+                                        .fill(Color.white.opacity(0.11))
+                                        .overlay(
+                                            RoundedRectangle(cornerRadius: 6, style: .continuous)
+                                                .stroke(Color.white.opacity(0.14), lineWidth: 0.5)
+                                        )
+                                        .matchedGeometryEffect(id: "modeCapsule", in: navNamespace)
+                                }
+                            }
                     }
-                    .onEnded { _ in
-                        onValueChange?(value)
-                        dragging = false
-                        lastDragged = Date()
-                    }
+                    .buttonStyle(.plain)
+                }
+            }
+            .padding(2)
+            .background(
+                RoundedRectangle(cornerRadius: 8, style: .continuous)
+                    .fill(Color.white.opacity(0.05))
             )
-            .animation(.spring(response: 0.35, dampingFraction: 0.7), value: dragging)
+
+            Spacer()
+
+            Button {
+                withAnimation(.easeInOut(duration: 0.18)) {
+                    showActiveOnly.toggle()
+                }
+            } label: {
+                HStack(spacing: 5) {
+                    if showActiveOnly {
+                        Circle()
+                            .fill(accentColor)
+                            .frame(width: 5, height: 5)
+                    }
+                    Text(showActiveOnly ? "Active" : "All")
+                        .font(.system(size: 12, weight: .medium))
+                        .foregroundStyle(showActiveOnly ? .white.opacity(0.92) : .white.opacity(0.55))
+                }
+                .padding(.horizontal, 10)
+                .padding(.vertical, 5.5)
+                .background(
+                    RoundedRectangle(cornerRadius: 6, style: .continuous)
+                        .fill(Color.white.opacity(0.06))
+                )
+            }
+            .buttonStyle(.plain)
+            .help(showActiveOnly ? "Showing prompt + output only (excl. cache reads)" : "Showing total tokens incl. cache reads")
+
+            HStack(spacing: 2) {
+                ForEach(TokenTimeWindow.allCases, id: \.self) { item in
+                    let label = item == .day ? "1D" : item == .week ? "1W" : "1M"
+                    let isSelected = window == item
+                    Button {
+                        withAnimation(.spring(response: 0.28, dampingFraction: 0.86)) {
+                            window = item
+                            hoveredIndex = nil
+                        }
+                    } label: {
+                        Text(label)
+                            .font(.system(size: 12, weight: .semibold))
+                            .monospacedDigit()
+                            .foregroundStyle(isSelected ? .white.opacity(0.95) : .white.opacity(0.45))
+                            .padding(.horizontal, 9)
+                            .padding(.vertical, 5)
+                            .background {
+                                if isSelected {
+                                    RoundedRectangle(cornerRadius: 5, style: .continuous)
+                                        .fill(Color.white.opacity(0.11))
+                                        .overlay(
+                                            RoundedRectangle(cornerRadius: 5, style: .continuous)
+                                                .stroke(Color.white.opacity(0.14), lineWidth: 0.5)
+                                        )
+                                        .matchedGeometryEffect(id: "windowCapsule", in: navNamespace)
+                                }
+                            }
+                    }
+                    .buttonStyle(.plain)
+                }
+            }
+            .padding(2)
+            .background(
+                RoundedRectangle(cornerRadius: 7, style: .continuous)
+                    .fill(Color.white.opacity(0.05))
+            )
+        }
+    }
+
+    // MARK: - Usage View
+
+    private var usageContent: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            VStack(alignment: .leading, spacing: 4) {
+                let delta = showActiveOnly ? tokenManager.lastActiveDelta : tokenManager.lastDelta
+                let showPaperAdd = showTokenDeltaFlash && tokenManager.isShowingDeltaFlash && delta > 0 && activePoint == nil
+
+                HStack(alignment: .firstTextBaseline, spacing: 8) {
+                    VStack(alignment: .trailing, spacing: 2) {
+                        FlippingTokenText(
+                            value: headlineTokens,
+                            fontSize: 34,
+                            weight: .semibold,
+                            tracking: -0.9,
+                            color: .white.opacity(0.96)
+                        )
+
+                        if showPaperAdd {
+                            VStack(alignment: .trailing, spacing: 3) {
+                                HStack(spacing: 4) {
+                                    Text(TokenUsageManager.formatCompact(delta))
+                                        .font(.system(size: 14, weight: .semibold))
+                                        .monospacedDigit()
+                                    Text("+")
+                                        .font(.system(size: 14, weight: .bold))
+                                }
+                                .foregroundStyle(accentColor)
+
+                                Rectangle()
+                                    .fill(Color.white.opacity(0.28))
+                                    .frame(height: 0.75)
+                            }
+                            .transition(.asymmetric(
+                                insertion: .move(edge: .bottom).combined(with: .opacity),
+                                removal: .move(edge: .top).combined(with: .opacity)
+                            ))
+                        }
+                    }
+
+                    Text(activePoint?.label ?? windowLabel)
+                        .font(.system(size: 13, weight: .medium))
+                        .foregroundStyle(.white.opacity(0.45))
+
+                    Spacer(minLength: 0)
+                }
+
+                HStack(spacing: 6) {
+                    let pct = Int((tokenManager.fiveHourUtilization * 100).rounded())
+                    let clampedUtil = min(max(tokenManager.fiveHourUtilization, 0), 1)
+
+                    ZStack(alignment: .leading) {
+                        Capsule()
+                            .fill(Color.white.opacity(0.08))
+                            .frame(width: 24, height: 3.5)
+                        Capsule()
+                            .fill(accentColor)
+                            .frame(width: clampedUtil > 0 ? max(3.5, 24 * clampedUtil) : 0, height: 3.5)
+                    }
+
+                    Text("5h \(pct)%")
+                        .foregroundStyle(.white.opacity(0.75))
+                    Text("· resets \(resetTimeString)")
+                        .foregroundStyle(.white.opacity(0.48))
+                    Text("· \(tokenManager.activeSourceLabel)")
+                        .foregroundStyle(.white.opacity(0.40))
+                        .lineLimit(1)
+                }
+                .font(.system(size: 12.5))
+            }
+            .padding(.horizontal, 20)
+            .padding(.top, 12)
+
+            Spacer(minLength: 6)
+
+            ObsidianChartView(
+                values: displayedPoints.map(pointValue),
+                accent: accentColor,
+                accentSecondary: accentSecondary,
+                hoveredIndex: $hoveredIndex
+            )
+            .frame(height: 88)
+            .padding(.horizontal, 16)
+            .padding(.bottom, 10)
+        }
+    }
+
+    // MARK: - Ranks View
+
+    private var ranksContent: some View {
+        let ranked = Array(tokenManager.leaderboard(for: window, activeOnly: showActiveOnly).enumerated())
+        let maxCount = max(ranked.map { tokens(for: $0.element, in: window) }.max() ?? 1, 1)
+
+        return VStack(spacing: 0) {
+            ScrollView(.vertical, showsIndicators: false) {
+                LazyVStack(spacing: 3) {
+                    ForEach(ranked, id: \.element.id) { idx, entry in
+                        let count = tokens(for: entry, in: window)
+                        let shareRatio = min(max(CGFloat(count) / CGFloat(maxCount), 0), 1)
+
+                        HStack(spacing: 10) {
+                            Text(String(format: "%02d", idx + 1))
+                                .font(.system(size: 11.5, weight: .medium))
+                                .monospacedDigit()
+                                .foregroundStyle(entry.isYou ? accentColor : .white.opacity(0.38))
+                                .frame(width: 24, alignment: .leading)
+
+                            VStack(alignment: .leading, spacing: 1) {
+                                HStack(spacing: 6) {
+                                    Text(entry.handle)
+                                        .font(.system(size: 12.5, weight: entry.isYou ? .semibold : .medium))
+                                        .foregroundStyle(.white.opacity(0.94))
+                                        .lineLimit(1)
+                                    if entry.isYou {
+                                        Text("YOU")
+                                            .font(.system(size: 9, weight: .semibold))
+                                            .foregroundStyle(accentColor)
+                                            .padding(.horizontal, 5)
+                                            .padding(.vertical, 1.5)
+                                            .background(
+                                                Capsule()
+                                                    .fill(accentColor.opacity(0.16))
+                                            )
+                                    }
+                                }
+                                Text("\(entry.streakDays)d · \(entry.primaryModel)")
+                                    .font(.system(size: 10.5))
+                                    .foregroundStyle(.white.opacity(0.45))
+                                    .lineLimit(1)
+                            }
+
+                            Spacer()
+
+                            ZStack(alignment: .leading) {
+                                Capsule()
+                                    .fill(Color.white.opacity(0.07))
+                                    .frame(width: 36, height: 3.5)
+                                Capsule()
+                                    .fill(accentColor.opacity(0.72))
+                                    .frame(width: shareRatio > 0 ? max(4, 36 * shareRatio) : 0, height: 3.5)
+                            }
+
+                            Text(TokenUsageManager.formatCompact(count))
+                                .font(.system(size: 12, weight: .semibold))
+                                .monospacedDigit()
+                                .foregroundStyle(.white.opacity(0.94))
+                                .lineLimit(1)
+                                .fixedSize()
+                                .padding(.horizontal, 9)
+                                .padding(.vertical, 3.5)
+                                .background(
+                                    RoundedRectangle(cornerRadius: 6, style: .continuous)
+                                        .fill(Color.white.opacity(0.06))
+                                )
+                        }
+                        .padding(.horizontal, 10)
+                        .padding(.vertical, 4)
+                        .background(
+                            RoundedRectangle(cornerRadius: 8, style: .continuous)
+                                .fill(entry.isYou ? Color.white.opacity(0.05) : .clear)
+                                .overlay(
+                                    RoundedRectangle(cornerRadius: 8, style: .continuous)
+                                        .stroke(entry.isYou ? accentColor.opacity(0.32) : .clear, lineWidth: 0.5)
+                                )
+                        )
+                    }
+                }
+            }
+
+            if !leaderboardSyncEnabled || ranked.count <= 1 {
+                Text(leaderboardSyncEnabled
+                     ? "Syncing live rankings…"
+                     : "Local-only mode · Enable Leaderboard Sync in Settings (⌘,) to rank with others.")
+                    .font(.system(size: 11))
+                    .foregroundStyle(.white.opacity(0.42))
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .padding(.horizontal, 6)
+                    .padding(.top, 6)
+            }
+        }
+        .padding(.horizontal, 16)
+        .padding(.top, 8)
+        .padding(.bottom, 12)
+    }
+
+    private func tokens(for entry: TokenLeaderboardEntry, in window: TokenTimeWindow) -> Int {
+        switch window {
+        case .day: return showActiveOnly ? entry.todayActiveTokens : entry.todayTokens
+        case .week: return showActiveOnly ? entry.weekActiveTokens : entry.weekTokens
+        case .month: return showActiveOnly ? entry.monthActiveTokens : entry.monthTokens
+        }
+    }
+}
+
+// MARK: - Obsidian Glass Catmull-Rom Chart
+
+struct ObsidianChartView: View {
+    let values: [Int]
+    let accent: Color
+    let accentSecondary: Color
+    @Binding var hoveredIndex: Int?
+
+    var body: some View {
+        GeometryReader { geo in
+            let coords = normalizedPoints(in: geo.size)
+            ZStack {
+                if coords.count >= 2 {
+                    // 2 subtle 0.5px horizontal guide lines
+                    let guideYs = [geo.size.height * 0.32, geo.size.height * 0.68]
+                    ForEach(guideYs.indices, id: \.self) { i in
+                        Path { p in
+                            p.move(to: CGPoint(x: 0, y: guideYs[i]))
+                            p.addLine(to: CGPoint(x: geo.size.width, y: guideYs[i]))
+                        }
+                        .stroke(Color.white.opacity(0.06), lineWidth: 0.5)
+                    }
+
+                    let curve = catmullRomPath(for: coords, height: geo.size.height)
+
+                    // Soft vertical area fill
+                    areaPath(curve: curve, coords: coords, height: geo.size.height)
+                        .fill(
+                            LinearGradient(
+                                colors: [accent.opacity(0.18), .clear],
+                                startPoint: .top,
+                                endPoint: .bottom
+                            )
+                        )
+
+                    // Smooth gradient stroke
+                    curve
+                        .stroke(
+                            LinearGradient(
+                                colors: [accent, accentSecondary],
+                                startPoint: .leading,
+                                endPoint: .trailing
+                            ),
+                            style: StrokeStyle(lineWidth: 1.75, lineCap: .round, lineJoin: .round)
+                        )
+
+                    if let hoveredIndex, coords.indices.contains(hoveredIndex) {
+                        let pt = coords[hoveredIndex]
+                        Path { p in
+                            p.move(to: CGPoint(x: pt.x, y: 2))
+                            p.addLine(to: CGPoint(x: pt.x, y: geo.size.height - 2))
+                        }
+                        .stroke(Color.white.opacity(0.24), lineWidth: 0.75)
+
+                        ZStack {
+                            Circle()
+                                .fill(accent.opacity(0.25))
+                                .frame(width: 14, height: 14)
+                            Circle()
+                                .fill(Color.white)
+                                .frame(width: 6, height: 6)
+                        }
+                        .position(pt)
+                    } else if let last = coords.last {
+                        ZStack {
+                            Circle()
+                                .fill(accent.opacity(0.25))
+                                .frame(width: 14, height: 14)
+                            Circle()
+                                .fill(Color.white)
+                                .frame(width: 6, height: 6)
+                        }
+                        .position(last)
+                    }
+                } else {
+                    Text("Waiting for local Claude, Antigravity, or Codex logs…")
+                        .font(.system(size: 11))
+                        .foregroundStyle(.white.opacity(0.35))
+                        .frame(maxWidth: .infinity, maxHeight: .infinity)
+                }
+            }
+            .contentShape(Rectangle())
+            .onContinuousHover { phase in
+                switch phase {
+                case .active(let location):
+                    guard coords.count > 1, geo.size.width > 0 else { return }
+                    let ratio = min(max(location.x / geo.size.width, 0), 1)
+                    let idx = Int((ratio * CGFloat(coords.count - 1)).rounded())
+                    if hoveredIndex != idx {
+                        hoveredIndex = idx
+                    }
+                case .ended:
+                    hoveredIndex = nil
+                }
+            }
+        }
+    }
+
+    private func normalizedPoints(in size: CGSize) -> [CGPoint] {
+        guard !values.isEmpty else { return [] }
+        let maxVal = max(values.max() ?? 1, 1)
+        let topPad: CGFloat = 10
+        let bottomPad: CGFloat = 8
+        let usableH = max(size.height - topPad - bottomPad, 1)
+        let count = values.count
+        return values.enumerated().map { idx, val in
+            let x = count == 1 ? size.width / 2 : size.width * CGFloat(idx) / CGFloat(count - 1)
+            let yRatio = CGFloat(max(val, 0)) / CGFloat(maxVal)
+            let y = topPad + usableH * (1 - yRatio)
+            return CGPoint(x: x, y: y)
+        }
+    }
+
+    private func catmullRomPath(for pts: [CGPoint], height: CGFloat) -> Path {
+        var path = Path()
+        guard pts.count >= 2 else { return path }
+        path.move(to: pts[0])
+
+        let minY: CGFloat = 4
+        let maxY: CGFloat = max(height - 4, minY)
+
+        for i in 0 ..< (pts.count - 1) {
+            let p0 = i > 0 ? pts[i - 1] : pts[0]
+            let p1 = pts[i]
+            let p2 = pts[i + 1]
+            let p3 = i + 2 < pts.count ? pts[i + 2] : pts[pts.count - 1]
+
+            let cp1 = CGPoint(
+                x: p1.x + (p2.x - p0.x) / 6.0,
+                y: min(max(p1.y + (p2.y - p0.y) / 6.0, minY), maxY)
+            )
+            let cp2 = CGPoint(
+                x: p2.x - (p3.x - p1.x) / 6.0,
+                y: min(max(p2.y - (p3.y - p1.y) / 6.0, minY), maxY)
+            )
+
+            path.addCurve(to: p2, control1: cp1, control2: cp2)
+        }
+        return path
+    }
+
+    private func areaPath(curve: Path, coords: [CGPoint], height: CGFloat) -> Path {
+        var area = curve
+        guard let first = coords.first, let last = coords.last else { return area }
+        area.addLine(to: CGPoint(x: last.x, y: height))
+        area.addLine(to: CGPoint(x: first.x, y: height))
+        area.closeSubpath()
+        return area
+    }
+}
+
+// MARK: - Flipping Digit Odometer (Right-to-Left Carry)
+
+struct FlippingTokenText: View {
+    let value: Int
+    let fontSize: CGFloat
+    let weight: Font.Weight
+    var tracking: CGFloat = 0
+    var color: Color = .white.opacity(0.95)
+
+    var body: some View {
+        let formatted = TokenUsageManager.formatCompact(value)
+        let chars = Array(formatted)
+        HStack(spacing: 0) {
+            ForEach(Array(chars.enumerated()), id: \.offset) { idx, ch in
+                let colFromRight = chars.count - 1 - idx
+                if ch.isNumber {
+                    ZStack {
+                        Text(String(ch))
+                            .font(.system(size: fontSize, weight: weight))
+                            .tracking(tracking)
+                            .monospacedDigit()
+                            .foregroundStyle(color)
+                            .id("col-\(colFromRight)-\(ch)")
+                            .transition(.asymmetric(
+                                insertion: .move(edge: .bottom).combined(with: .opacity),
+                                removal: .move(edge: .top).combined(with: .opacity)
+                            ))
+                    }
+                    .clipped()
+                    .animation(
+                        .spring(response: 0.34, dampingFraction: 0.78)
+                            .delay(Double(min(colFromRight, 10)) * 0.016),
+                        value: formatted
+                    )
+                } else {
+                    Text(String(ch))
+                        .font(.system(size: fontSize, weight: weight))
+                        .tracking(tracking)
+                        .foregroundStyle(color.opacity(0.85))
+                }
+            }
         }
     }
 }

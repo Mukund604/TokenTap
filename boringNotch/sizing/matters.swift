@@ -13,9 +13,18 @@ let downloadSneakSize: CGSize = .init(width: 65, height: 1)
 let batterySneakSize: CGSize = .init(width: 160, height: 1)
 
 let shadowPadding: CGFloat = 20
-let openNotchSize: CGSize = .init(width: 640, height: 190)
-let windowSize: CGSize = .init(width: openNotchSize.width, height: openNotchSize.height + shadowPadding)
-let cornerRadiusInsets: (opened: (top: CGFloat, bottom: CGFloat), closed: (top: CGFloat, bottom: CGFloat)) = (opened: (top: 19, bottom: 24), closed: (top: 6, bottom: 14))
+let floatingCardTop: CGFloat = 46
+let floatingCardRadius: CGFloat = 34
+let cardInset: CGFloat = 14
+var cardRadius: CGFloat {
+    Defaults[.cornerRadiusScaling] ? floatingCardRadius : cornerRadiusInsets.opened.bottom
+}
+var panelRadius: CGFloat {
+    max(cardRadius - cardInset, 12)
+}
+let openNotchSize: CGSize = .init(width: 480, height: 224 + floatingCardTop)
+let windowSize: CGSize = .init(width: openNotchSize.width + 2 * shadowPadding, height: openNotchSize.height + 2 * shadowPadding)
+let cornerRadiusInsets: (opened: (top: CGFloat, bottom: CGFloat), closed: (top: CGFloat, bottom: CGFloat)) = (opened: (top: 19, bottom: 24), closed: (top: 6, bottom: 12))
 
 enum MusicPlayerImageSizes {
     static let cornerRadiusInset: (opened: CGFloat, closed: CGFloat) = (opened: 13.0, closed: 4.0)

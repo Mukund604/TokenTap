@@ -59,6 +59,66 @@ enum SneakPeekStyle: String, CaseIterable, Identifiable, Defaults.Serializable {
     var id: String { self.rawValue }
 }
 
+enum TokenPlanPreset: String, CaseIterable, Identifiable, Defaults.Serializable {
+    case claudePro = "Claude Pro"
+    case max5x = "Claude Max 5×"
+    case max20x = "Claude Max 20×"
+
+    var id: String { rawValue }
+
+    /// Approximate weighted 5-hour token budget until a real 429 limit calibrates it.
+    var defaultFiveHourBudget: Int {
+        switch self {
+        case .claudePro: return 650_000
+        case .max5x: return 3_200_000
+        case .max20x: return 12_000_000
+        }
+    }
+}
+
+enum TokenAuroraTheme: String, CaseIterable, Identifiable, Defaults.Serializable {
+    case indigoAmber = "Indigo × Amber"
+    case emeraldCyan = "Emerald × Cyan"
+    case roseViolet = "Rose × Violet"
+    case monochrome = "Stealth Mono"
+
+    var id: String { rawValue }
+
+    var primaryColor: Color {
+        switch self {
+        case .indigoAmber: return Color(red: 0.39, green: 0.40, blue: 0.95)
+        case .emeraldCyan: return Color(red: 0.20, green: 0.83, blue: 0.60)
+        case .roseViolet: return Color(red: 0.96, green: 0.35, blue: 0.58)
+        case .monochrome: return Color(white: 0.65)
+        }
+    }
+
+    var secondaryColor: Color {
+        switch self {
+        case .indigoAmber: return Color(red: 0.98, green: 0.45, blue: 0.09)
+        case .emeraldCyan: return Color(red: 0.14, green: 0.72, blue: 0.95)
+        case .roseViolet: return Color(red: 0.56, green: 0.32, blue: 0.96)
+        case .monochrome: return Color(white: 0.30)
+        }
+    }
+}
+
+enum TokenTimeWindow: String, CaseIterable, Identifiable, Defaults.Serializable {
+    case day = "D"
+    case week = "W"
+    case month = "M"
+
+    var id: String { rawValue }
+
+    var headerLabel: String {
+        switch self {
+        case .day: return "TODAY"
+        case .week: return "7 DAYS"
+        case .month: return "30 DAYS"
+        }
+    }
+}
+
 // Action to perform when Option (⌥) is held while pressing media keys
 enum OptionKeyAction: String, CaseIterable, Identifiable, Defaults.Serializable {
     case openSettings = "Open System Settings"
@@ -78,7 +138,7 @@ extension Defaults.Keys {
     // MARK: Behavior
     static let minimumHoverDuration = Key<TimeInterval>("minimumHoverDuration", default: 0.3)
     static let enableHaptics = Key<Bool>("enableHaptics", default: true)
-    static let openNotchOnHover = Key<Bool>("openNotchOnHover", default: true)
+    static let openNotchOnHover = Key<Bool>("openNotchOnHover", default: false)
     static let extendHoverArea = Key<Bool>("extendHoverArea", default: false)
     static let notchHeightMode = Key<WindowHeightMode>(
         "notchHeightMode",
@@ -194,6 +254,22 @@ extension Defaults.Keys {
             return .nowPlaying
         }
     }
+
+    // MARK: Token Counter
+    static let personalName = Key<String>("personalName", default: "Mukund")
+    static let leaderboardHandle = Key<String>("leaderboardHandle", default: "@mukund604")
+    static let tokenPlanPreset = Key<TokenPlanPreset>("tokenPlanPreset", default: .claudePro)
+    static let tokenAuroraTheme = Key<TokenAuroraTheme>("tokenAuroraTheme", default: .indigoAmber)
+    static let showTokenDeltaFlash = Key<Bool>("showTokenDeltaFlash", default: true)
+    static let showActiveTokensOnly = Key<Bool>("showActiveTokensOnly", default: false)
+    static let openRouterApiKey = Key<String>("openRouterApiKey", default: "")
+    static let leaderboardSyncEnabled = Key<Bool>("leaderboardSyncEnabled", default: false)
+    static let leaderboardEndpointURL = Key<String>("leaderboardEndpointURL", default: "")
+    static let leaderboardAnonKey = Key<String>("leaderboardAnonKey", default: "")
+    static let leaderboardDeviceID = Key<String>("leaderboardDeviceID", default: "")
+    static let leaderboardWriteSecret = Key<String>("leaderboardWriteSecret", default: "")
+    static let hasCompletedTokenOnboarding = Key<Bool>("hasCompletedTokenOnboarding", default: false)
+    static let alwaysCollapseStatusIcons = Key<Bool>("alwaysCollapseStatusIcons", default: true)
 
     static let didClearLegacyURLCacheV1 = Key<Bool>("didClearLegacyURLCache_v1", default: false)
 }

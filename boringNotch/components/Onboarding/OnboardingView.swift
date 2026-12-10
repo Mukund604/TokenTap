@@ -2,160 +2,235 @@
 //  OnboardingView.swift
 //  boringNotch
 //
-//  Created by Alexander on 2025-06-23.
+//  Minimal Obsidian Glass 2-step setup wizard for Live AI Token Counter.
 //
 
+import Defaults
 import SwiftUI
-import AVFoundation
 
-enum OnboardingStep {
-    case welcome
-    case cameraPermission
-    case calendarPermission
-    case remindersPermission
-    case accessibilityPermission
-    case musicPermission
-    case finished
+enum OnboardingStep: Int, CaseIterable {
+    case welcome = 0
+    case privacy = 1
 }
-
-private let calendarService = CalendarService()
 
 struct OnboardingView: View {
     @State var step: OnboardingStep = .welcome
     let onFinish: () -> Void
     let onOpenSettings: () -> Void
 
+    @Default(.personalName) private var personalName
+    @Default(.leaderboardHandle) private var leaderboardHandle
+    @Default(.leaderboardSyncEnabled) private var leaderboardSyncEnabled
+
+    private let accent = Color(red: 0.486, green: 0.549, blue: 1.0) // #7C8CFF
+
     var body: some View {
         ZStack {
-            switch step {
-            case .welcome:
-                WelcomeView {
-                    withAnimation(.easeInOut(duration: 0.6)) {
-                        step = .cameraPermission
+            Color(red: 0.043, green: 0.047, blue: 0.063)
+                .ignoresSafeArea()
+
+            RadialGradient(
+                colors: [accent.opacity(0.12), .clear],
+                center: .top,
+                startRadius: 10,
+                endRadius: 340
+            )
+            .ignoresSafeArea()
+
+            VStack(spacing: 0) {
+                stepHeader
+                    .padding(.top, 28)
+                    .padding(.horizontal, 32)
+
+                Spacer(minLength: 16)
+
+                Group {
+                    switch step {
+                    case .welcome:
+                        identityStep
+                    case .privacy:
+                        privacyStep
                     }
                 }
-                .transition(.opacity)
+                .padding(.horizontal, 36)
+                .transition(.opacity.combined(with: .move(edge: .trailing)))
 
-            case .cameraPermission:
-                PermissionRequestView(
-                    icon: Image(systemName: "camera.fill"),
-                    title: "Enable Camera Access",
-                    description: "Boring Notch includes a mirror feature that lets you quickly check your appearance using your camera, right from the notch. Camera access is required only to show this live preview. You can turn the mirror feature on or off at any time in the app.",
-                    privacyNote: "Your camera is never used without your consent, and nothing is recorded or stored.",
-                    onAllow: {
-                        Task {
-                            await requestCameraPermission()
-                            withAnimation(.easeInOut(duration: 0.6)) {
-                                step = .calendarPermission
-                            }
-                        }
-                    },
-                    onSkip: {
-                        withAnimation(.easeInOut(duration: 0.6)) {
-                            step = .calendarPermission
-                        }
-                    }
-                )
-                .transition(.opacity)
+                Spacer(minLength: 20)
 
-            case .calendarPermission:
-                PermissionRequestView(
-                    icon: Image(systemName: "calendar"),
-                    title: "Enable Calendar Access",
-                    description: "Boring Notch can show all your upcoming events in one place. Access to your calendar is needed to display your schedule.",
-                    privacyNote: "Your calendar data is only used to show your events and is never shared.",
-                    onAllow: {
-                        Task {
-                                await requestCalendarPermission()
-                                withAnimation(.easeInOut(duration: 0.6)) {
-                                    step = .remindersPermission
-                                }
-                        }
-                    },
-                    onSkip: {
-                            withAnimation(.easeInOut(duration: 0.6)) {
-                                step = .remindersPermission
-                            }
-                    }
-                )
-                .transition(.opacity)
-
-                case .remindersPermission:
-                    PermissionRequestView(
-                        icon: Image(systemName: "checklist"),
-                        title: "Enable Reminders Access",
-                        description: "Boring Notch can show your scheduled reminders alongside your calendar events. Access to Reminders is needed to display your reminders.",
-                        privacyNote: "Your reminders data is only used to show your reminders and is never shared.",
-                        onAllow: {
-                            Task {
-                                await requestRemindersPermission()
-                                withAnimation(.easeInOut(duration: 0.6)) {
-                                    step = .accessibilityPermission
-                                }
-                            }
-                        },
-                        onSkip: {
-                            withAnimation(.easeInOut(duration: 0.6)) {
-                                step = .accessibilityPermission
-                            }
-                        }
-                    )
-                    .transition(.opacity)
-                
-            case .accessibilityPermission:
-                PermissionRequestView(
-                    icon: Image(systemName: "hand.raised.fill"),
-                    title: "Enable Accessibility Access",
-                    description: "Accessibility access is required to replace system notifications with the Boring Notch HUD. This allows the app to intercept media and brightness events to display custom HUD overlays.",
-                    privacyNote: "Accessibility access is used only to improve media and brightness notifications. No data is collected or shared.",
-                    onAllow: {
-                        Task {
-                            await requestAccessibilityPermission()
-                            withAnimation(.easeInOut(duration: 0.6)) {
-                                step = .musicPermission
-                            }
-                        }
-                    },
-                    onSkip: {
-                        withAnimation(.easeInOut(duration: 0.6)) {
-                            step = .musicPermission
-                        }
-                    }
-                )
-                .transition(.opacity)
-                
-            case .musicPermission:
-                MusicControllerSelectionView(
-                    onContinue: {
-                        withAnimation(.easeInOut(duration: 0.6)) {
-                            step = .finished
-                        }
-                    }
-                )
-                .transition(.opacity)
-
-            case .finished:
-                OnboardingFinishView(onFinish: onFinish, onOpenSettings: onOpenSettings)
+                footerBar
+                    .padding(.horizontal, 32)
+                    .padding(.bottom, 26)
             }
         }
-        .frame(width: 400, height: 600)
+        .frame(width: 480, height: 460)
+        .preferredColorScheme(.dark)
     }
 
-    // MARK: - Permission Request Logic
+    // MARK: - Header
 
-    func requestCameraPermission() async {
-        await AVCaptureDevice.requestAccess(for: .video)
+    private var stepHeader: some View {
+        HStack {
+            HStack(spacing: 6) {
+                ForEach(OnboardingStep.allCases, id: \.rawValue) { s in
+                    Capsule()
+                        .fill(s == step ? accent : Color.white.opacity(s.rawValue < step.rawValue ? 0.35 : 0.12))
+                        .frame(width: s == step ? 22 : 8, height: 4)
+                        .animation(.spring(response: 0.3, dampingFraction: 0.8), value: step)
+                }
+            }
+            Spacer()
+            Text("Step \(step.rawValue + 1) of 2")
+                .font(.system(size: 11.5, weight: .medium))
+                .foregroundStyle(.white.opacity(0.45))
+        }
     }
 
-    func requestCalendarPermission() async {
-        _ = try? await calendarService.requestAccess(to: .event)
+    // MARK: - Step 1: Identity
+
+    private var identityStep: some View {
+        VStack(alignment: .leading, spacing: 18) {
+            VStack(alignment: .leading, spacing: 6) {
+                Text("Your Notch, Personalized")
+                    .font(.system(size: 24, weight: .semibold))
+                    .tracking(-0.5)
+                    .foregroundStyle(.white)
+                Text("Choose the label shown in your closed notch and your handle for rankings.")
+                    .font(.system(size: 13))
+                    .foregroundStyle(.white.opacity(0.58))
+            }
+
+            HStack(spacing: 0) {
+                HStack(spacing: 6) {
+                    Circle()
+                        .fill(accent)
+                        .frame(width: 6.5, height: 6.5)
+                    Text(personalName.trimmingCharacters(in: .whitespaces).isEmpty ? "Mukund" : personalName)
+                        .font(.system(size: 12.5, weight: .medium))
+                        .foregroundStyle(.white.opacity(0.86))
+                }
+                .padding(.leading, 14)
+                Spacer()
+                Text("12,742,810")
+                    .font(.system(size: 12.5, weight: .semibold))
+                    .monospacedDigit()
+                    .foregroundStyle(.white.opacity(0.95))
+                    .padding(.trailing, 14)
+            }
+            .frame(height: 36)
+            .background(
+                RoundedRectangle(cornerRadius: 12, style: .continuous)
+                    .fill(Color.black)
+                    .overlay(
+                        RoundedRectangle(cornerRadius: 12, style: .continuous)
+                            .stroke(Color.white.opacity(0.12), lineWidth: 0.75)
+                    )
+            )
+
+            VStack(alignment: .leading, spacing: 12) {
+                labeledField("Closed Notch Name", placeholder: "e.g. Mukund", text: $personalName)
+                labeledField("Leaderboard Handle", placeholder: "e.g. @mukund604", text: $leaderboardHandle)
+            }
+        }
     }
 
-    func requestRemindersPermission() async {
-        _ = try? await calendarService.requestAccess(to: .reminder)
+    // MARK: - Step 2: Privacy & Leaderboard
+
+    private var privacyStep: some View {
+        VStack(alignment: .leading, spacing: 18) {
+            VStack(alignment: .leading, spacing: 6) {
+                Text("Privacy First, Always")
+                    .font(.system(size: 24, weight: .semibold))
+                    .tracking(-0.5)
+                    .foregroundStyle(.white)
+                Text("Claude Code, Antigravity, and Codex logs are parsed locally in C++. Your prompts and file paths never leave your Mac.")
+                    .font(.system(size: 13))
+                    .foregroundStyle(.white.opacity(0.58))
+            }
+
+            VStack(alignment: .leading, spacing: 12) {
+                Toggle("Join Public Leaderboard (Opt-In)", isOn: $leaderboardSyncEnabled)
+                    .font(.system(size: 13, weight: .medium))
+                    .foregroundStyle(.white.opacity(0.92))
+
+                Text(leaderboardSyncEnabled
+                     ? "Only your handle, aggregate daily/weekly/monthly token counts, and streak are shared using a hashed device secret."
+                     : "Local-only mode is active. Ranks will show only your own live row.")
+                    .font(.system(size: 11.5))
+                    .foregroundStyle(.white.opacity(0.5))
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            .padding(14)
+            .background(
+                RoundedRectangle(cornerRadius: 12, style: .continuous)
+                    .fill(Color.white.opacity(0.04))
+                    .overlay(
+                        RoundedRectangle(cornerRadius: 12, style: .continuous)
+                            .stroke(Color.white.opacity(0.08), lineWidth: 0.75)
+                    )
+            )
+        }
     }
-    
-    func requestAccessibilityPermission() async {
-        await XPCHelperClient.shared.ensureAccessibilityAuthorization(promptIfNeeded: true)
+
+    // MARK: - Footer
+
+    private var footerBar: some View {
+        HStack {
+            if step != .welcome {
+                Button("Back") {
+                    withAnimation(.easeInOut(duration: 0.22)) {
+                        step = .welcome
+                    }
+                }
+                .buttonStyle(.plain)
+                .font(.system(size: 13, weight: .medium))
+                .foregroundStyle(.white.opacity(0.6))
+            }
+
+            Spacer()
+
+            Button {
+                if step == .privacy {
+                    Defaults[.hasCompletedTokenOnboarding] = true
+                    TokenUsageManager.shared.refreshNow()
+                    onFinish()
+                } else {
+                    withAnimation(.easeInOut(duration: 0.22)) {
+                        step = .privacy
+                    }
+                }
+            } label: {
+                Text(step == .privacy ? "Start Tracking" : "Continue")
+                    .font(.system(size: 13, weight: .semibold))
+                    .foregroundStyle(.white)
+                    .padding(.horizontal, 18)
+                    .padding(.vertical, 8)
+                    .background(
+                        RoundedRectangle(cornerRadius: 9, style: .continuous)
+                            .fill(accent)
+                    )
+            }
+            .buttonStyle(.plain)
+        }
+    }
+
+    @ViewBuilder
+    private func labeledField(_ title: String, placeholder: String, text: Binding<String>) -> some View {
+        VStack(alignment: .leading, spacing: 6) {
+            Text(title)
+                .font(.system(size: 12, weight: .medium))
+                .foregroundStyle(.white.opacity(0.7))
+            TextField(placeholder, text: text)
+                .textFieldStyle(.plain)
+                .font(.system(size: 13))
+                .padding(10)
+                .background(
+                    RoundedRectangle(cornerRadius: 9, style: .continuous)
+                        .fill(Color.white.opacity(0.06))
+                        .overlay(
+                            RoundedRectangle(cornerRadius: 9, style: .continuous)
+                                .stroke(Color.white.opacity(0.1), lineWidth: 0.5)
+                        )
+                )
+        }
     }
 }

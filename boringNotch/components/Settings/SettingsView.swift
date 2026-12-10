@@ -30,35 +30,14 @@ struct SettingsView: View {
                 NavigationLink(value: "General") {
                     Label("General", systemImage: "gear")
                 }
+                NavigationLink(value: "Tokens") {
+                    Label("Tokens & Plan", systemImage: "waveform.path.ecg")
+                }
                 NavigationLink(value: "Appearance") {
                     Label("Appearance", systemImage: "eye")
                 }
-                NavigationLink(value: "Media") {
-                    Label("Media", systemImage: "play.laptopcomputer")
-                }
-                NavigationLink(value: "Calendar") {
-                    Label("Calendar", systemImage: "calendar")
-                }
-                NavigationLink(value: "HUD") {
-                    Label("HUDs", systemImage: "dial.medium.fill")
-                }
-                NavigationLink(value: "Battery") {
-                    Label("Battery", systemImage: "battery.100.bolt")
-                }
-//                NavigationLink(value: "Downloads") {
-//                    Label("Downloads", systemImage: "square.and.arrow.down")
-//                }
-                NavigationLink(value: "Shelf") {
-                    Label("Shelf", systemImage: "books.vertical")
-                }
                 NavigationLink(value: "Shortcuts") {
                     Label("Shortcuts", systemImage: "keyboard")
-                }
-                // NavigationLink(value: "Extensions") {
-                //     Label("Extensions", systemImage: "puzzlepiece.extension")
-                // }
-                NavigationLink(value: "Advanced") {
-                    Label("Advanced", systemImage: "gearshape.2")
                 }
                 NavigationLink(value: "About") {
                     Label("About", systemImage: "info.circle")
@@ -73,24 +52,12 @@ struct SettingsView: View {
                 switch selectedTab {
                 case "General":
                     GeneralSettings()
+                case "Tokens":
+                    TokensSettingsView()
                 case "Appearance":
                     Appearance()
-                case "Media":
-                    Media()
-                case "Calendar":
-                    CalendarSettings()
-                case "HUD":
-                    HUD()
-                case "Battery":
-                    Charge()
-                case "Shelf":
-                    Shelf()
                 case "Shortcuts":
                     Shortcuts()
-                case "Extensions":
-                    GeneralSettings()
-                case "Advanced":
-                    Advanced()
                 case "About":
                     if let controller = updaterController {
                         About(updaterController: controller)
@@ -1701,18 +1668,6 @@ struct Shortcuts: View {
     var body: some View {
         Form {
             Section {
-                KeyboardShortcuts.Recorder("Toggle Sneak Peek:", name: .toggleSneakPeek)
-            } header: {
-                Text("Media")
-            } footer: {
-                Text(
-                    "Sneak Peek shows the media title and artist under the notch for a few seconds."
-                )
-                .multilineTextAlignment(.trailing)
-                .foregroundStyle(.secondary)
-                .font(.caption)
-            }
-            Section {
                 KeyboardShortcuts.Recorder("Toggle Notch Open:", name: .toggleNotchOpen)
             }
         }
@@ -1771,4 +1726,107 @@ func warningBadge(_ text: String, _ description: String) -> some View {
 
 #Preview {
     HUD()
+}
+
+struct TokensSettingsView: View {
+    @ObservedObject private var tokenManager = TokenUsageManager.shared
+    @Default(.personalName) private var personalName
+    @Default(.leaderboardHandle) private var leaderboardHandle
+    @Default(.tokenPlanPreset) private var planPreset
+    @Default(.tokenAuroraTheme) private var auroraTheme
+    @Default(.showTokenDeltaFlash) private var showTokenDeltaFlash
+    @Default(.alwaysCollapseStatusIcons) private var alwaysCollapseStatusIcons
+    @Default(.openNotchOnHover) private var openNotchOnHover
+    @Default(.openRouterApiKey) private var openRouterApiKey
+    @Default(.leaderboardSyncEnabled) private var leaderboardSyncEnabled
+    @Default(.leaderboardEndpointURL) private var leaderboardEndpointURL
+    @Default(.leaderboardAnonKey) private var leaderboardAnonKey
+
+    var body: some View {
+        Form {
+            Section("Identity") {
+                TextField("Closed Notch Label", text: $personalName)
+                TextField("Leaderboard Handle", text: $leaderboardHandle)
+            }
+
+            Section("Plan & Quota") {
+                Picker("Subscription Plan", selection: $planPreset) {
+                    ForEach(TokenPlanPreset.allCases, id: \.self) { preset in
+                        Text(preset.rawValue).tag(preset)
+                    }
+                }
+                HStack {
+                    Text("5-Hour Utilization")
+                    Spacer()
+                    Text("\(Int((tokenManager.fiveHourUtilization * 100).rounded()))%")
+                        .foregroundStyle(.secondary)
+                        .monospacedDigit()
+                }
+                HStack {
+                    Text("Today's Tokens")
+                    Spacer()
+                    Text(TokenUsageManager.formatCompact(tokenManager.todayTokens))
+                        .foregroundStyle(.secondary)
+                        .monospacedDigit()
+                }
+                Button("Refresh Local Logs Now") {
+                    tokenManager.refreshNow()
+                }
+            }
+
+            Section("OpenRouter") {
+                SecureField("API Key (sk-or-v1-…)", text: $openRouterApiKey)
+                    .onSubmit {
+                        tokenManager.refreshNow()
+                    }
+                HStack {
+                    Text("Status")
+                    Spacer()
+                    Text(tokenManager.openRouterStatus)
+                        .foregroundStyle(.secondary)
+                }
+            }
+
+            Section {
+                Toggle("Join Public Leaderboard (Opt-In)", isOn: $leaderboardSyncEnabled)
+                    .onChange(of: leaderboardSyncEnabled) { _, enabled in
+                        if enabled {
+                            tokenManager.syncLeaderboardNow()
+                        }
+                    }
+                if leaderboardSyncEnabled {
+                    TextField("Leaderboard Endpoint URL", text: $leaderboardEndpointURL)
+                    SecureField("API / Anon Key (optional)", text: $leaderboardAnonKey)
+                    HStack {
+                        Text("Sync Status")
+                        Spacer()
+                        Text(tokenManager.leaderboardSyncStatus)
+                            .foregroundStyle(.secondary)
+                    }
+                    Button("Sync Leaderboard Now") {
+                        tokenManager.syncLeaderboardNow()
+                    }
+                }
+            } header: {
+                Text("Leaderboard (Privacy-First)")
+            } footer: {
+                Text("Off by default. When enabled, only your handle, aggregate token totals, and streak are sent with a hashed device secret. Prompts, logs, and project paths never leave your Mac.")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+            }
+
+            Section("Appearance & Behavior") {
+                Picker("Silk Aurora Theme", selection: $auroraTheme) {
+                    ForEach(TokenAuroraTheme.allCases, id: \.self) { theme in
+                        Text(theme.rawValue).tag(theme)
+                    }
+                }
+                Toggle("Flash +delta on new tokens", isOn: $showTokenDeltaFlash)
+                Toggle("Open notch on hover (otherwise click)", isOn: $openNotchOnHover)
+                Toggle("Hide other menu bar icons", isOn: $alwaysCollapseStatusIcons)
+            }
+        }
+        .accentColor(.effectiveAccent)
+        .navigationTitle("Tokens & Plan")
+    }
 }
