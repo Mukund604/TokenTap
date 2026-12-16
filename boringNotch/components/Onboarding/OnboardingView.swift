@@ -6,6 +6,7 @@
 //
 
 import Defaults
+import LaunchAtLogin
 import SwiftUI
 
 enum OnboardingStep: Int, CaseIterable {
@@ -82,6 +83,25 @@ struct OnboardingView: View {
             Text("Step \(step.rawValue + 1) of 2")
                 .font(.system(size: 11.5, weight: .medium))
                 .foregroundStyle(.white.opacity(0.45))
+            VStack(alignment: .leading, spacing: 12) {
+                LaunchAtLogin.Toggle("Run at startup (Launch at login)")
+                    .font(.system(size: 13, weight: .medium))
+                    .foregroundStyle(.white.opacity(0.92))
+
+                Text("Recommended so your notch starts counting tokens automatically whenever you log in.")
+                    .font(.system(size: 11.5))
+                    .foregroundStyle(.white.opacity(0.5))
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            .padding(14)
+            .background(
+                RoundedRectangle(cornerRadius: 12, style: .continuous)
+                    .fill(Color.white.opacity(0.04))
+                    .overlay(
+                        RoundedRectangle(cornerRadius: 12, style: .continuous)
+                            .stroke(Color.white.opacity(0.08), lineWidth: 0.75)
+                    )
+            )
         }
     }
 
@@ -155,6 +175,25 @@ struct OnboardingView: View {
                 Text(leaderboardSyncEnabled
                      ? "Only your handle, aggregate daily/weekly/monthly token counts, and streak are shared using a hashed device secret."
                      : "Local-only mode is active. Ranks will show only your own live row.")
+                    .font(.system(size: 11.5))
+                    .foregroundStyle(.white.opacity(0.5))
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            .padding(14)
+            .background(
+                RoundedRectangle(cornerRadius: 12, style: .continuous)
+                    .fill(Color.white.opacity(0.04))
+                    .overlay(
+                        RoundedRectangle(cornerRadius: 12, style: .continuous)
+                            .stroke(Color.white.opacity(0.08), lineWidth: 0.75)
+                    )
+            )
+            VStack(alignment: .leading, spacing: 12) {
+                LaunchAtLogin.Toggle("Run at startup (Launch at login)")
+                    .font(.system(size: 13, weight: .medium))
+                    .foregroundStyle(.white.opacity(0.92))
+
+                Text("Recommended so your notch starts counting tokens automatically whenever you log in.")
                     .font(.system(size: 11.5))
                     .foregroundStyle(.white.opacity(0.5))
                     .fixedSize(horizontal: false, vertical: true)

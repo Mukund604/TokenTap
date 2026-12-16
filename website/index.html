@@ -1,0 +1,895 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>TokenTap — Live AI Token Counter | Mukund Ojha</title>
+  <meta name="description" content="A minimal macOS notch utility that counts your Claude Code, Google Antigravity, Codex CLI, and OpenRouter tokens & cost in real time." />
+  <meta name="theme-color" content="#faf9f5" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Anton&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500;600&family=Newsreader:ital,opsz,wght@0,6..72,400..600;1,6..72,400..600&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      --background: 48 33% 97%;
+      --foreground: 60 3% 8%;
+      --card: 46 26% 92%;
+      --muted-foreground: 45 3% 36%;
+      --border: 45 14% 85%;
+      --accent-vibrant: 15 55% 52%;
+      --accent-vibrant-muted: 15 51% 42%;
+
+      --font-poster: "Anton", Impact, Haettenschweiler, "Arial Narrow", sans-serif;
+      --font-display: "Newsreader", ui-serif, Georgia, serif;
+      --font-sans: "Inter", ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, sans-serif;
+      --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    html { scroll-behavior: smooth; scroll-padding-top: 5rem; }
+
+    body {
+      background-color: hsl(var(--background));
+      color: hsl(var(--foreground));
+      font-family: var(--font-sans);
+      -webkit-font-smoothing: antialiased;
+      line-height: 1.55;
+    }
+
+    ::selection {
+      background: hsl(var(--accent-vibrant) / 0.25);
+      color: hsl(var(--foreground));
+    }
+
+    /* Portfolio Top Nav */
+    nav.site-nav {
+      position: fixed;
+      inset: 0 0 auto 0;
+      z-index: 50;
+      background: hsl(var(--background) / 0.85);
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+      border-bottom: 1px solid hsl(var(--border));
+    }
+
+    .nav-inner {
+      max-width: 1120px;
+      margin: 0 auto;
+      padding: 0 24px;
+      height: 60px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+
+    .brand {
+      font-family: var(--font-display);
+      font-size: 1.25rem;
+      color: hsl(var(--foreground));
+      text-decoration: none;
+    }
+
+    .brand span { color: hsl(var(--accent-vibrant)); }
+
+    .nav-links {
+      display: flex;
+      align-items: center;
+      gap: 24px;
+      list-style: none;
+    }
+
+    .nav-links a {
+      font-size: 0.875rem;
+      color: hsl(var(--foreground));
+      opacity: 0.72;
+      text-decoration: none;
+      transition: opacity 0.15s ease, color 0.15s ease;
+    }
+
+    .nav-links a:hover { opacity: 1; color: hsl(var(--accent-vibrant-muted)); }
+
+    .container {
+      max-width: 1120px;
+      margin: 0 auto;
+      padding: 0 24px;
+    }
+
+    /* Editorial Intro */
+    .hero-head {
+      padding-top: 104px;
+      padding-bottom: 34px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: flex-end;
+      justify-content: space-between;
+      gap: 24px;
+    }
+
+    .eyebrow {
+      font-family: var(--font-mono);
+      font-size: 0.75rem;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: hsl(var(--accent-vibrant-muted));
+      margin-bottom: 10px;
+    }
+
+    h1.poster {
+      font-family: var(--font-poster);
+      text-transform: uppercase;
+      line-height: 0.9;
+      letter-spacing: -0.005em;
+      font-size: clamp(2.8rem, 7vw, 4.75rem);
+      max-width: 14ch;
+    }
+
+    h1.poster span { color: hsl(var(--accent-vibrant)); }
+
+    .hero-right {
+      max-width: 38ch;
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+    }
+
+    .hero-right p {
+      font-size: 0.95rem;
+      color: hsl(var(--muted-foreground));
+    }
+
+    .btn-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+    }
+
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 10px 18px;
+      border-radius: 10px;
+      font-size: 0.875rem;
+      font-weight: 500;
+      text-decoration: none;
+      cursor: pointer;
+      transition: transform 0.14s ease, background-color 0.16s ease;
+    }
+
+    .btn:active { transform: scale(0.97); }
+
+    .btn-dark {
+      background: hsl(var(--foreground));
+      color: hsl(var(--background));
+      border: 1px solid hsl(var(--foreground));
+    }
+
+    .btn-dark:hover { background: hsl(60 3% 17%); }
+
+    .btn-outline {
+      background: #fff;
+      color: hsl(var(--foreground));
+      border: 1px solid hsl(var(--foreground) / 0.16);
+    }
+
+    .btn-outline:hover { background: hsl(var(--card)); }
+
+    /* Real Mac Menu Bar Hero Stage (No fake window) */
+    .mac-stage {
+      position: relative;
+      border-radius: 18px;
+      overflow: hidden;
+      border: 1px solid rgba(20, 20, 19, 0.16);
+      background:
+        radial-gradient(800px 320px at 50% 0%, rgba(124, 140, 255, 0.16), transparent 68%),
+        radial-gradient(500px 260px at 85% 90%, rgba(167, 139, 250, 0.11), transparent 70%),
+        linear-gradient(180deg, #0b0d14 0%, #07080c 100%);
+      box-shadow: 0 28px 70px rgba(20, 20, 19, 0.18);
+      min-height: 360px;
+      display: flex;
+      flex-direction: column;
+    }
+
+    .mac-menubar {
+      position: relative;
+      height: 34px;
+      padding: 0 18px;
+      background: rgba(12, 13, 18, 0.72);
+      backdrop-filter: blur(18px);
+      -webkit-backdrop-filter: blur(18px);
+      border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 12px;
+      color: rgba(255, 255, 255, 0.78);
+      user-select: none;
+    }
+
+    .mb-left, .mb-right {
+      display: flex;
+      align-items: center;
+      gap: 15px;
+      font-size: 11.5px;
+    }
+
+    .mb-left strong { font-size: 13px; }
+
+    @media (max-width: 680px) {
+      .mb-hide { display: none; }
+    }
+
+    /* Hardware Notch */
+    .notch-anchor {
+      position: absolute;
+      top: 0;
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 20;
+    }
+
+    .closed-notch {
+      height: 34px;
+      min-width: 260px;
+      padding: 0 14px;
+      background: #000000;
+      border: 1px solid rgba(255, 255, 255, 0.11);
+      border-top: none;
+      border-radius: 0 0 12px 12px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 20px;
+      cursor: pointer;
+      color: #fff;
+      box-shadow: 0 6px 20px rgba(0, 0, 0, 0.55);
+    }
+
+    .closed-notch:hover {
+      border-color: rgba(124, 140, 255, 0.45);
+    }
+
+    .notch-left {
+      display: flex;
+      align-items: center;
+      gap: 7px;
+      font-size: 11.5px;
+      font-weight: 500;
+      color: rgba(255, 255, 255, 0.9);
+    }
+
+    .live-dot {
+      width: 6px;
+      height: 6px;
+      border-radius: 999px;
+      background: #7c8cff;
+      box-shadow: 0 0 8px #7c8cff;
+      animation: pulse 2.2s infinite;
+    }
+
+    @keyframes pulse {
+      0%, 100% { opacity: 1; }
+      50% { opacity: 0.45; }
+    }
+
+    .notch-cam {
+      width: 9px;
+      height: 9px;
+      border-radius: 999px;
+      background: radial-gradient(circle at 35% 35%, #1e263b, #050608);
+      border: 1px solid rgba(255, 255, 255, 0.08);
+    }
+
+    .notch-right {
+      font-family: var(--font-mono);
+      font-variant-numeric: tabular-nums;
+      font-size: 11.5px;
+      font-weight: 600;
+    }
+
+    /* Desktop Canvas & Expanded Card */
+    .desktop-canvas {
+      flex: 1;
+      padding: 20px 20px 24px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: space-between;
+      gap: 18px;
+    }
+
+    .open-card {
+      width: 100%;
+      max-width: 472px;
+      background: linear-gradient(180deg, rgba(16, 18, 25, 0.97), rgba(11, 12, 16, 0.98));
+      border: 1px solid rgba(255, 255, 255, 0.11);
+      border-radius: 20px;
+      padding: 14px 16px;
+      color: #f4f5f8;
+      box-shadow: 0 24px 64px rgba(0, 0, 0, 0.65), inset 0 1px 0 rgba(255, 255, 255, 0.08);
+      transition: opacity 0.22s ease, transform 0.26s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    .open-card.collapsed {
+      opacity: 0;
+      transform: scale(0.95) translateY(-14px);
+      pointer-events: none;
+    }
+
+    .card-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 12px;
+      gap: 6px;
+    }
+
+    .seg-group {
+      display: inline-flex;
+      background: rgba(255, 255, 255, 0.05);
+      border: 1px solid rgba(255, 255, 255, 0.06);
+      border-radius: 8px;
+      padding: 2px;
+      gap: 2px;
+    }
+
+    .seg-btn {
+      border: none;
+      background: transparent;
+      color: #8a8f9e;
+      font-size: 11px;
+      font-weight: 500;
+      padding: 4px 8px;
+      border-radius: 6px;
+      cursor: pointer;
+    }
+
+    .seg-btn.active {
+      background: rgba(255, 255, 255, 0.12);
+      color: #fff;
+    }
+
+    .hero-counter-row {
+      display: flex;
+      align-items: flex-end;
+      justify-content: space-between;
+      margin-bottom: 8px;
+      gap: 10px;
+    }
+
+    .hero-number {
+      font-family: var(--font-mono);
+      font-variant-numeric: tabular-nums;
+      font-size: 31px;
+      font-weight: 600;
+      letter-spacing: -0.04em;
+      line-height: 1;
+    }
+
+    .window-tag {
+      font-size: 12px;
+      color: #8a8f9e;
+      font-weight: 500;
+    }
+
+    .cost-green {
+      font-family: var(--font-mono);
+      font-size: 14px;
+      font-weight: 600;
+      color: #34d399;
+      font-variant-numeric: tabular-nums;
+      letter-spacing: -0.02em;
+    }
+
+    .addition-drop {
+      font-family: var(--font-mono);
+      font-size: 11.5px;
+      color: #7c8cff;
+      height: 15px;
+      opacity: 0;
+      transform: translateY(-4px);
+      transition: all 0.24s ease;
+    }
+
+    .addition-drop.show {
+      opacity: 1;
+      transform: translateY(2px);
+    }
+
+    .quota-label {
+      font-family: var(--font-mono);
+      font-size: 10px;
+      color: #8a8f9e;
+      margin-bottom: 4px;
+      text-align: right;
+      white-space: nowrap;
+    }
+
+    .quota-bar {
+      width: 68px;
+      height: 4px;
+      border-radius: 999px;
+      background: rgba(255, 255, 255, 0.09);
+      overflow: hidden;
+      margin-left: auto;
+    }
+
+    .quota-fill {
+      width: 34%;
+      height: 100%;
+      background: linear-gradient(90deg, #7c8cff, #a78bfa);
+    }
+
+    .chart-box { height: 84px; width: 100%; }
+    .chart-box svg { width: 100%; height: 100%; overflow: visible; }
+
+    .ranks-list {
+      display: none;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .ranks-list.active { display: flex; }
+
+    .rank-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 6px 10px;
+      border-radius: 9px;
+      background: rgba(255, 255, 255, 0.035);
+      border: 1px solid rgba(255, 255, 255, 0.06);
+      font-size: 12px;
+    }
+
+    .rank-left { display: flex; align-items: center; gap: 9px; }
+    .rank-idx { font-family: var(--font-mono); font-size: 11px; color: #676d7d; }
+    .rank-model { font-size: 10.5px; color: #8a8f9e; }
+    .rank-pill {
+      font-family: var(--font-mono);
+      font-size: 11px;
+      padding: 2px 8px;
+      border-radius: 6px;
+      background: rgba(124, 140, 255, 0.14);
+      color: #c7d0ff;
+    }
+
+    .stage-controls {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+      justify-content: center;
+    }
+
+    .sim-btn {
+      font-family: var(--font-mono);
+      font-size: 11.5px;
+      padding: 6px 12px;
+      border-radius: 8px;
+      border: 1px solid rgba(255, 255, 255, 0.15);
+      background: rgba(255, 255, 255, 0.06);
+      color: #d6d9e2;
+      cursor: pointer;
+    }
+
+    .sim-btn:hover {
+      background: rgba(124, 140, 255, 0.22);
+      border-color: rgba(124, 140, 255, 0.45);
+      color: #fff;
+    }
+
+    /* Launch Film */
+    section.block {
+      padding: 64px 0;
+    }
+
+    .section-head {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: baseline;
+      justify-content: space-between;
+      gap: 12px;
+      margin-bottom: 20px;
+    }
+
+    .section-head h2 {
+      font-family: var(--font-display);
+      font-size: clamp(1.65rem, 3vw, 2.2rem);
+      font-weight: 500;
+    }
+
+    .section-head span {
+      font-family: var(--font-mono);
+      font-size: 0.78rem;
+      color: hsl(var(--muted-foreground));
+    }
+
+    .video-frame {
+      border-radius: 16px;
+      overflow: hidden;
+      border: 1px solid hsl(var(--foreground) / 0.15);
+      background: #000;
+      box-shadow: 0 24px 64px rgba(20, 20, 19, 0.14);
+    }
+
+    .video-frame video {
+      width: 100%;
+      display: block;
+      aspect-ratio: 16 / 9;
+    }
+
+    /* Editorial Spec Rows (Zero SaaS cards) */
+    .spec-list {
+      border-top: 1px solid hsl(var(--border));
+    }
+
+    .spec-row {
+      display: grid;
+      grid-template-columns: 180px 1fr;
+      gap: 16px;
+      padding: 18px 0;
+      border-bottom: 1px solid hsl(var(--border));
+      align-items: baseline;
+    }
+
+    @media (max-width: 680px) {
+      .spec-row { grid-template-columns: 1fr; gap: 6px; }
+    }
+
+    .spec-key {
+      font-family: var(--font-mono);
+      font-size: 0.78rem;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      color: hsl(var(--accent-vibrant-muted));
+    }
+
+    .spec-val {
+      font-size: 0.95rem;
+      color: hsl(var(--foreground));
+    }
+
+    .spec-val span {
+      color: hsl(var(--muted-foreground));
+    }
+
+    /* Download Bar */
+    .download-bar {
+      margin-top: 40px;
+      padding: 28px;
+      border-radius: 14px;
+      background: hsl(var(--card));
+      border: 1px solid hsl(var(--border));
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 20px;
+    }
+
+    .download-bar h3 {
+      font-family: var(--font-display);
+      font-size: 1.55rem;
+      font-weight: 500;
+      margin-bottom: 4px;
+    }
+
+    .download-bar p {
+      font-size: 0.9rem;
+      color: hsl(var(--muted-foreground));
+    }
+
+    footer {
+      border-top: 1px solid hsl(var(--border));
+      padding: 32px 0;
+      margin-top: 32px;
+    }
+
+    .footer-inner {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      font-size: 0.85rem;
+      color: hsl(var(--muted-foreground));
+    }
+  </style>
+</head>
+<body>
+  <nav class="site-nav">
+    <div class="nav-inner">
+      <a href="https://mukundojha.dev" class="brand">Mukund Ojha<span>.</span></a>
+      <ul class="nav-links">
+        <li><a href="https://mukundojha.dev/#projects">Work</a></li>
+        <li><a href="#demo">Film</a></li>
+        <li><a href="#download">Download</a></li>
+      </ul>
+    </div>
+  </nav>
+
+  <main class="container">
+    <header class="hero-head">
+      <div>
+        <div class="eyebrow">macOS Utility · C++20 + SwiftUI</div>
+        <h1 class="poster">Your notch, counting every <span>token</span></h1>
+      </div>
+      <div class="hero-right">
+        <p>Live token volume, per-model API cost, and 5-hour quota telemetry tucked into your MacBook notch—at 0.0% idle CPU.</p>
+        <div class="btn-row">
+          <a href="#download" class="btn btn-dark">Download for macOS</a>
+          <a href="#demo" class="btn btn-outline">Watch Launch Film</a>
+        </div>
+      </div>
+    </header>
+
+    <!-- Real Mac Menu Bar Hero (No fake window) -->
+    <section class="mac-stage" aria-label="Interactive MacBook Notch">
+      <div class="mac-menubar">
+        <div class="mb-left">
+          <strong></strong>
+          <span><strong>TokenTap</strong></span>
+          <span class="mb-hide">File</span>
+          <span class="mb-hide">View</span>
+        </div>
+
+        <div class="notch-anchor">
+          <button class="closed-notch" id="closedNotchBtn" title="Click to collapse or expand">
+            <span class="notch-left">
+              <span class="live-dot"></span>
+              <span>Mukund</span>
+            </span>
+            <span class="notch-cam"></span>
+            <span class="notch-right" id="closedCounter">15,572,394</span>
+          </button>
+        </div>
+
+        <div class="mb-right">
+          <span class="mb-hide">Wi-Fi</span>
+          <span>Thu 09:57</span>
+        </div>
+      </div>
+
+      <div class="desktop-canvas">
+        <div class="open-card" id="openCard">
+          <div class="card-top">
+            <div class="seg-group" id="tabGroup">
+              <button class="seg-btn active" data-tab="usage">Usage</button>
+              <button class="seg-btn" data-tab="ranks">Ranks</button>
+            </div>
+            <div style="display:flex;gap:6px;">
+              <div class="seg-group" id="modeGroup">
+                <button class="seg-btn active" data-mode="all">All</button>
+                <button class="seg-btn" data-mode="active">Active</button>
+              </div>
+              <div class="seg-group" id="rangeGroup">
+                <button class="seg-btn active" data-range="1D">1D</button>
+                <button class="seg-btn" data-range="1W">1W</button>
+                <button class="seg-btn" data-range="1M">1M</button>
+              </div>
+            </div>
+          </div>
+
+          <div id="usagePane">
+            <div class="hero-counter-row">
+              <div>
+                <div style="display:flex;align-items:baseline;gap:8px;">
+                  <div class="hero-number" id="heroCounter">15,572,394</div>
+                  <span class="window-tag" id="windowTag">Today</span>
+                </div>
+                <div class="addition-drop" id="additionDrop">+ 1,248</div>
+              </div>
+              <div style="text-align:right;">
+                <div class="cost-green" id="costReadout">$14.82</div>
+                <div class="quota-label" style="margin-top:4px;">5h 34% · Gemini 4 Hydrogen</div>
+                <div class="quota-bar"><div class="quota-fill"></div></div>
+              </div>
+            </div>
+            <div class="chart-box">
+              <svg viewBox="0 0 440 82" preserveAspectRatio="none">
+                <defs>
+                  <linearGradient id="lineGrad" x1="0" y1="0" x2="1" y2="0">
+                    <stop offset="0%" stop-color="#7c8cff" />
+                    <stop offset="100%" stop-color="#a78bfa" />
+                  </linearGradient>
+                  <linearGradient id="areaGrad" x1="0" y1="0" x2="0" y2="1">
+                    <stop offset="0%" stop-color="rgba(124, 140, 255, 0.25)" />
+                    <stop offset="100%" stop-color="rgba(124, 140, 255, 0)" />
+                  </linearGradient>
+                </defs>
+                <line x1="0" y1="45" x2="440" y2="45" stroke="rgba(255,255,255,0.12)" stroke-dasharray="3 4" />
+                <path id="areaPath" d="M 0 68 C 55 66, 95 50, 140 52 C 190 54, 235 30, 285 34 C 340 38, 390 12, 440 10 L 440 82 L 0 82 Z" fill="url(#areaGrad)" />
+                <path id="curvePath" d="M 0 68 C 55 66, 95 50, 140 52 C 190 54, 235 30, 285 34 C 340 38, 390 12, 440 10" fill="none" stroke="url(#lineGrad)" stroke-width="2.2" stroke-linecap="round" />
+                <circle cx="440" cy="10" r="3.5" fill="#a78bfa" />
+              </svg>
+            </div>
+          </div>
+
+          <div class="ranks-list" id="ranksPane">
+            <div class="rank-row">
+              <div class="rank-left">
+                <span class="rank-idx">01</span>
+                <div>
+                  <div>@mukund</div>
+                  <div class="rank-model">Gemini 4 Hydrogen</div>
+                </div>
+              </div>
+              <span class="rank-pill">15,572,394</span>
+            </div>
+            <div class="rank-row">
+              <div class="rank-left">
+                <span class="rank-idx">02</span>
+                <div>
+                  <div>@alex_ships</div>
+                  <div class="rank-model">Opus 5.5</div>
+                </div>
+              </div>
+              <span class="rank-pill">9,482,100</span>
+            </div>
+            <div class="rank-row">
+              <div class="rank-left">
+                <span class="rank-idx">03</span>
+                <div>
+                  <div>@sara_dev</div>
+                  <div class="rank-model">o3 / Codex</div>
+                </div>
+              </div>
+              <span class="rank-pill">6,318,400</span>
+            </div>
+          </div>
+        </div>
+
+        <div class="stage-controls">
+          <button class="sim-btn" id="simAddBtn">+ Simulate 1,248 tokens</button>
+          <button class="sim-btn" id="toggleNotchBtn">Collapse / Expand Notch</button>
+        </div>
+      </div>
+    </section>
+
+    <section class="block" id="demo">
+      <div class="section-head">
+        <h2>Launch Film</h2>
+        <span>1080p · 60fps · Stereo</span>
+      </div>
+      <div class="video-frame">
+        <video id="launchVideo" src="demo.mp4" muted playsinline loop controls preload="auto"></video>
+      </div>
+    </section>
+
+    <section class="block" style="padding-top:12px;">
+      <div class="spec-list">
+        <div class="spec-row">
+          <div class="spec-key">Scanner</div>
+          <div class="spec-val">C++20 incremental byte-offset JSONL reader <span>— 0.0% idle CPU across Claude Code, Google Antigravity, Codex CLI, and OpenRouter.</span></div>
+        </div>
+        <div class="spec-row">
+          <div class="spec-key">Cost Engine</div>
+          <div class="spec-val">Per-model API pricing <span>— detects the active model (Opus 5.5, Sonnet 5.5, Gemini 4, o3/Codex) and weights input, output, cache write, and cache read separately.</span></div>
+        </div>
+        <div class="spec-row">
+          <div class="spec-key">Privacy</div>
+          <div class="spec-val">Local-first by default <span>— prompts, code, and API keys never leave your Mac. Global Ranks sync only your handle and aggregated counts if opted in.</span></div>
+        </div>
+      </div>
+
+      <div class="download-bar" id="download">
+        <div>
+          <h3>Download TokenTap</h3>
+          <p>Signed with Developer ID &amp; Hardened Runtime · macOS 15.5+ Apple Silicon</p>
+        </div>
+        <a href="https://github.com/Mukund604/TokenTap/releases/latest/download/TokenTap.dmg" class="btn btn-dark" download>Download .dmg</a>
+      </div>
+    </section>
+  </main>
+
+  <footer>
+    <div class="container footer-inner">
+      <a href="https://mukundojha.dev" class="brand">Mukund Ojha<span>.</span></a>
+      <span>San Francisco · © 2026</span>
+    </div>
+  </footer>
+
+  <script>
+    let totalTokens = 15572394;
+    let activeTokens = 4812090;
+    let costUSD = 14.82;
+    let mode = "all";
+    let range = "1D";
+    let collapsed = false;
+
+    const closedCounter = document.getElementById("closedCounter");
+    const heroCounter = document.getElementById("heroCounter");
+    const costReadout = document.getElementById("costReadout");
+    const windowTag = document.getElementById("windowTag");
+    const additionDrop = document.getElementById("additionDrop");
+    const openCard = document.getElementById("openCard");
+    const usagePane = document.getElementById("usagePane");
+    const ranksPane = document.getElementById("ranksPane");
+
+    function renderCounters() {
+      const mult = range === "1D" ? 1 : range === "1W" ? 4.6 : 16.2;
+      const base = mode === "all" ? totalTokens : activeTokens;
+      const value = Math.round(base * mult).toLocaleString("en-US");
+      closedCounter.textContent = totalTokens.toLocaleString("en-US");
+      heroCounter.textContent = value;
+      windowTag.textContent = range === "1D" ? "Today" : range === "1W" ? "7D" : "30D";
+      const c = costUSD * mult;
+      costReadout.textContent = c >= 100 ? `$${Math.round(c)}` : `$${c.toFixed(2)}`;
+    }
+
+    // Auto-play launch video when scrolled into view
+    const launchVideo = document.getElementById("launchVideo");
+    if (launchVideo && "IntersectionObserver" in window) {
+      const observer = new IntersectionObserver((entries) => {
+        entries.forEach((entry) => {
+          if (entry.isIntersecting) {
+            launchVideo.play().catch(() => {});
+          } else {
+            launchVideo.pause();
+          }
+        });
+      }, { threshold: 0.45 });
+      observer.observe(launchVideo);
+    }
+
+    document.getElementById("simAddBtn").addEventListener("click", () => {
+      const delta = 1248;
+      additionDrop.textContent = `+ ${delta.toLocaleString("en-US")}`;
+      additionDrop.classList.add("show");
+      setTimeout(() => {
+        totalTokens += delta;
+        activeTokens += Math.round(delta * 0.42);
+        costUSD += 0.04;
+        renderCounters();
+        additionDrop.classList.remove("show");
+      }, 420);
+    });
+
+    function toggleNotch() {
+      collapsed = !collapsed;
+      openCard.classList.toggle("collapsed", collapsed);
+    }
+
+    document.getElementById("closedNotchBtn").addEventListener("click", toggleNotch);
+    document.getElementById("toggleNotchBtn").addEventListener("click", toggleNotch);
+
+    document.getElementById("tabGroup").addEventListener("click", (e) => {
+      const btn = e.target.closest(".seg-btn");
+      if (!btn) return;
+      document.querySelectorAll("#tabGroup .seg-btn").forEach((b) => b.classList.remove("active"));
+      btn.classList.add("active");
+      const tab = btn.dataset.tab;
+      usagePane.style.display = tab === "usage" ? "block" : "none";
+      ranksPane.classList.toggle("active", tab === "ranks");
+    });
+
+    document.getElementById("modeGroup").addEventListener("click", (e) => {
+      const btn = e.target.closest(".seg-btn");
+      if (!btn) return;
+      document.querySelectorAll("#modeGroup .seg-btn").forEach((b) => b.classList.remove("active"));
+      btn.classList.add("active");
+      mode = btn.dataset.mode;
+      renderCounters();
+    });
+
+    const paths = {
+      "1D": "M 0 68 C 55 66, 95 50, 140 52 C 190 54, 235 30, 285 34 C 340 38, 390 12, 440 10",
+      "1W": "M 0 62 C 60 48, 105 58, 160 42 C 215 26, 265 36, 320 20 C 375 16, 405 10, 440 14",
+      "1M": "M 0 72 C 65 68, 115 60, 175 48 C 235 40, 285 24, 350 18 C 395 14, 420 8, 440 8"
+    };
+
+    document.getElementById("rangeGroup").addEventListener("click", (e) => {
+      const btn = e.target.closest(".seg-btn");
+      if (!btn) return;
+      document.querySelectorAll("#rangeGroup .seg-btn").forEach((b) => b.classList.remove("active"));
+      btn.classList.add("active");
+      range = btn.dataset.range;
+      renderCounters();
+      const d = paths[range];
+      document.getElementById("curvePath").setAttribute("d", d);
+      document.getElementById("areaPath").setAttribute("d", `${d} L 440 82 L 0 82 Z`);
+    });
+  </script>
+</body>
+</html>

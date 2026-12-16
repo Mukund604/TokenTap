@@ -201,6 +201,12 @@
         }
       }
     },
+    "· %@" : {
+
+    },
+    "· resets %@" : {
+
+    },
     "'Now Playing' was the only option on previous versions and works with all media apps." : {
       "localizations" : {
         "ar" : {
@@ -1001,6 +1007,16 @@
         }
       }
     },
+    "%lldd · %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$lldd · %2$@"
+          }
+        }
+      }
+    },
     "• Bug fixes" : {
       "localizations" : {
         "ar" : {
@@ -1300,6 +1316,18 @@
           }
         }
       }
+    },
+    "+" : {
+
+    },
+    "5-Hour Utilization" : {
+
+    },
+    "5h %lld%%" : {
+
+    },
+    "12,742,810" : {
+
     },
     "About" : {
       "localizations" : {
@@ -1700,6 +1728,9 @@
           }
         }
       }
+    },
+    "Active" : {
+
     },
     "Add" : {
       "localizations" : {
@@ -2202,6 +2233,9 @@
         }
       }
     },
+    "All" : {
+
+    },
     "All-day" : {
       "localizations" : {
         "ar" : {
@@ -2505,6 +2539,12 @@
         }
       }
     },
+    "API / Anon Key (optional)" : {
+
+    },
+    "API Key (sk-or-v1-…)" : {
+
+    },
     "App icon" : {
       "localizations" : {
         "ar" : {
@@ -2704,6 +2744,9 @@
           }
         }
       }
+    },
+    "Appearance & Behavior" : {
+
     },
     "Auto-scroll to next event" : {
 
@@ -3007,6 +3050,9 @@
           }
         }
       }
+    },
+    "Back" : {
+
     },
     "Battery" : {
       "localizations" : {
@@ -4808,6 +4854,9 @@
         }
       }
     },
+    "Choose the label shown in your closed notch and your handle for rankings." : {
+
+    },
     "Choose which service to use when sharing files from the shelf. Click the shelf button to select files, or drag files onto it to share immediately." : {
       "localizations" : {
         "ar" : {
@@ -5007,6 +5056,9 @@
           }
         }
       }
+    },
+    "Claude Code, Antigravity, and Codex logs are parsed locally in C++. Your prompts and file paths never leave your Mac." : {
+
     },
     "Clear slot" : {
       "localizations" : {
@@ -5307,6 +5359,9 @@
           }
         }
       }
+    },
+    "Closed Notch Label" : {
+
     },
     "Color Presets" : {
       "localizations" : {
@@ -9317,6 +9372,9 @@
         }
       }
     },
+    "Flash +delta on new tokens" : {
+
+    },
     "Full screen behavior" : {
 
     },
@@ -10326,6 +10384,12 @@
         }
       }
     },
+    "Hide Menu Bar Icons" : {
+
+    },
+    "Hide other menu bar icons" : {
+
+    },
     "Hide title bar" : {
 
     },
@@ -10929,6 +10993,9 @@
         }
       }
     },
+    "Identity" : {
+
+    },
     "In progress" : {
       "localizations" : {
         "ar" : {
@@ -11230,6 +11297,9 @@
         }
       }
     },
+    "Join Public Leaderboard (Opt-In)" : {
+
+    },
     "Layout Preview" : {
       "localizations" : {
         "ar" : {
@@ -11329,6 +11399,21 @@
           }
         }
       }
+    },
+    "Leaderboard (Privacy-First)" : {
+
+    },
+    "Leaderboard Endpoint URL" : {
+
+    },
+    "Leaderboard Handle" : {
+
+    },
+    "Local-only mode · Enable Leaderboard Sync in Settings (⌘,) to rank with others." : {
+
+    },
+    "Local-only mode is active. Ranks will show only your own live row." : {
+
     },
     "Lottie JSON URL" : {
       "localizations" : {
@@ -14731,6 +14816,12 @@
         }
       }
     },
+    "Off by default. When enabled, only your handle, aggregate token totals, and streak are sent with a hashed device secret. Prompts, logs, and project paths never leave your Mac." : {
+
+    },
+    "Only your handle, aggregate daily/weekly/monthly token counts, and streak are shared using a hashed device secret." : {
+
+    },
     "Open Calendar Settings" : {
       "localizations" : {
         "ar" : {
@@ -14930,6 +15021,9 @@
           }
         }
       }
+    },
+    "Open notch on hover (otherwise click)" : {
+
     },
     "Open Reminder Settings" : {
       "localizations" : {
@@ -15131,6 +15225,9 @@
         }
       }
     },
+    "OpenRouter" : {
+
+    },
     "Option key behaviour" : {
       "localizations" : {
         "ar" : {
@@ -15331,6 +15428,9 @@
         }
       }
     },
+    "Plan & Quota" : {
+
+    },
     "Plugged In" : {
       "localizations" : {
         "ar" : {
@@ -15530,6 +15630,12 @@
           }
         }
       }
+    },
+    "Preview Addition Animation" : {
+
+    },
+    "Privacy First, Always" : {
+
     },
     "Progressbar style" : {
       "localizations" : {
@@ -16030,6 +16136,12 @@
           }
         }
       }
+    },
+    "Refresh Local Logs Now" : {
+
+    },
+    "Refresh Tokens" : {
+
     },
     "Release name" : {
       "localizations" : {
@@ -17533,6 +17645,12 @@
         }
       }
     },
+    "Settings…" : {
+
+    },
+    "Setup Wizard…" : {
+
+    },
     "Shelf" : {
       "localizations" : {
         "ar" : {
@@ -18333,6 +18451,9 @@
         }
       }
     },
+    "Show Menu Bar Icons" : {
+
+    },
     "Show music live activity" : {
       "localizations" : {
         "ar" : {
@@ -19033,6 +19154,15 @@
         }
       }
     },
+    "Showing prompt + output only (excl. cache reads)" : {
+
+    },
+    "Showing total tokens incl. cache reads" : {
+
+    },
+    "Silk Aurora Theme" : {
+
+    },
     "Slider color" : {
       "localizations" : {
         "ar" : {
@@ -19134,6 +19264,7 @@
       }
     },
     "Sneak Peek shows the media title and artist under the notch for a few seconds." : {
+      "extractionState" : "stale",
       "localizations" : {
         "ar" : {
           "stringUnit" : {
@@ -19633,6 +19764,15 @@
         }
       }
     },
+    "Start Tracking" : {
+
+    },
+    "Status" : {
+
+    },
+    "Step %lld of 2" : {
+
+    },
     "Stopped" : {
       "extractionState" : "stale",
       "localizations" : {
@@ -19734,6 +19874,9 @@
         }
       }
     },
+    "Subscription Plan" : {
+
+    },
     "Support Us" : {
       "localizations" : {
         "ar" : {
@@ -19833,6 +19976,15 @@
           }
         }
       }
+    },
+    "Sync Leaderboard Now" : {
+
+    },
+    "Sync Status" : {
+
+    },
+    "Syncing live rankings…" : {
+
     },
     "System" : {
       "localizations" : {
@@ -20234,6 +20386,9 @@
         }
       }
     },
+    "Today's Tokens" : {
+
+    },
     "Toggle Notch Open:" : {
       "localizations" : {
         "ar" : {
@@ -20335,6 +20490,7 @@
       }
     },
     "Toggle Sneak Peek:" : {
+      "extractionState" : "stale",
       "localizations" : {
         "ar" : {
           "stringUnit" : {
@@ -20433,6 +20589,9 @@
           }
         }
       }
+    },
+    "Tokens & Plan" : {
+
     },
     "Two-finger swipe up on notch to close, two-finger swipe down on notch to open when **Open notch on hover** option is disabled" : {
       "localizations" : {
@@ -21636,6 +21795,9 @@
         }
       }
     },
+    "Waiting for local Claude, Antigravity, or Codex logs…" : {
+
+    },
     "Welcome" : {
       "localizations" : {
         "ar" : {
@@ -22036,6 +22198,9 @@
         }
       }
     },
+    "YOU" : {
+
+    },
     "You can now enjoy the app. If you want to tweak things further, you can always visit the settings." : {
       "localizations" : {
         "ar" : {
@@ -22335,6 +22500,9 @@
           }
         }
       }
+    },
+    "Your Notch, Personalized" : {
+
     },
     "YouTube Music requires this third-party app to be installed: " : {
       "localizations" : {

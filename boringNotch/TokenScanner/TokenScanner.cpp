@@ -25,6 +25,21 @@ enum class Provider : uint8_t {
     Custom = 3
 };
 
+enum class ModelKind : uint8_t {
+    ClaudeOpus = 0,
+    ClaudeOpusLegacy = 1,
+    ClaudeSonnet = 2,
+    ClaudeHaiku = 3,
+    GeminiPro = 4,
+    GeminiFlash = 5,
+    OpenAIO3 = 6,
+    OpenAIGPT4o = 7,
+    OpenAIMini = 8,
+    DeepSeek = 9,
+    Custom = 10,
+    Count = 11
+};
+
 struct TokenEvent {
     int64_t timestamp = 0;
     Provider provider = Provider::Claude;
@@ -33,6 +48,9 @@ struct TokenEvent {
     int64_t cache_create = 0;
     int64_t cache_read = 0;
     double model_mult = 1.0;
+    ModelKind model_kind = ModelKind::ClaudeSonnet;
+    double cost_usd = 0.0;
+    std::string model_label;
 
     int64_t total() const { return input + output + cache_create + cache_read; }
     int64_t active_total() const { return input + output + cache_create; }
@@ -52,11 +70,37 @@ struct FileCursor {
     uint64_t line_counter = 0;
 };
 
+struct ModelRates {
+    double input_per_m = 2.0;
+    double output_per_m = 8.0;
+    double cache_create_per_m = 2.0;
+    double cache_read_per_m = 0.50;
+};
+
+constexpr ModelRates kDefaultRates[static_cast<size_t>(ModelKind::Count)] = {
+    {5.0,  25.0,  6.25,  0.50},   // ClaudeOpus (4.5 / 5.x)
+    {15.0, 75.0,  18.75, 1.50},   // ClaudeOpusLegacy (4.0 / 4.1)
+    {3.0,  15.0,  3.75,  0.30},   // ClaudeSonnet
+    {0.80, 4.0,   1.00,  0.08},   // ClaudeHaiku
+    {1.25, 10.0,  1.25,  0.31},   // GeminiPro
+    {0.15, 0.60,  0.15,  0.0375}, // GeminiFlash
+    {2.0,  8.0,   2.0,   0.50},   // OpenAIO3
+    {2.50, 10.0,  2.50,  1.25},   // OpenAIGPT4o
+    {0.15, 0.60,  0.15,  0.075},  // OpenAIMini
+    {0.27, 1.10,  0.27,  0.07},   // DeepSeek
+    {2.0,  8.0,   2.0,   0.50}    // Custom
+};
+
 struct ScannerState {
     std::mutex mu;
     std::unordered_map<std::string, FileCursor> cursors;
     std::unordered_map<std::string, TokenEvent> deduped;
     std::vector<int64_t> rate_limit_epochs;
+    ModelRates active_rates[static_cast<size_t>(ModelKind::Count)] = {
+        kDefaultRates[0], kDefaultRates[1], kDefaultRates[2], kDefaultRates[3],
+        kDefaultRates[4], kDefaultRates[5], kDefaultRates[6], kDefaultRates[7],
+        kDefaultRates[8], kDefaultRates[9], kDefaultRates[10]
+    };
 };
 
 ScannerState &state() {
@@ -154,6 +198,139 @@ bool extract_string_field(std::string_view line, std::string_view key, std::stri
         }
         pos = after;
     }
+}
+
+static bool contains_ci(std::string_view hay, std::string_view needle) {
+    if (needle.size() > hay.size()) return false;
+    for (size_t i = 0; i <= hay.size() - needle.size(); ++i) {
+        bool ok = true;
+        for (size_t j = 0; j < needle.size(); ++j) {
+            char a = hay[i + j];
+            char b = needle[j];
+            if (a >= 'A' && a <= 'Z') a += ('a' - 'A');
+            if (b >= 'A' && b <= 'Z') b += ('a' - 'A');
+            if (a != b) { ok = false; break; }
+        }
+        if (ok) return true;
+    }
+    return false;
+}
+
+ModelKind classify_model(std::string_view model, Provider provider) {
+    if (contains_ci(model, "opus")) {
+        if (contains_ci(model, "opus-4-0") || contains_ci(model, "opus-4-1")) {
+            return ModelKind::ClaudeOpusLegacy;
+        }
+        return ModelKind::ClaudeOpus;
+    }
+    if (contains_ci(model, "haiku")) return ModelKind::ClaudeHaiku;
+    if (contains_ci(model, "sonnet") || contains_ci(model, "claude")) return ModelKind::ClaudeSonnet;
+    if (contains_ci(model, "flash")) return ModelKind::GeminiFlash;
+    if (contains_ci(model, "gemini") || contains_ci(model, "antigravity")) return ModelKind::GeminiPro;
+    if (contains_ci(model, "deepseek")) return ModelKind::DeepSeek;
+    if (contains_ci(model, "mini") || contains_ci(model, "nano")) return ModelKind::OpenAIMini;
+    if (contains_ci(model, "gpt-4o")) return ModelKind::OpenAIGPT4o;
+    if (contains_ci(model, "o3") || contains_ci(model, "o4") || contains_ci(model, "o1") ||
+        contains_ci(model, "gpt-5") || contains_ci(model, "codex")) {
+        return ModelKind::OpenAIO3;
+    }
+    switch (provider) {
+        case Provider::Claude: return ModelKind::ClaudeSonnet;
+        case Provider::Codex: return ModelKind::OpenAIO3;
+        case Provider::Antigravity: return ModelKind::GeminiPro;
+        case Provider::Custom: return ModelKind::Custom;
+    }
+    return ModelKind::Custom;
+}
+
+const char *model_display_name(ModelKind kind);
+
+std::string format_model_label(std::string_view raw, ModelKind kind) {
+    if (raw == "<synthetic>") {
+        return "";
+    }
+    if (raw.empty()) {
+        return model_display_name(kind);
+    }
+    // Strip provider prefix like "anthropic/" or "google/"
+    if (auto slash = raw.rfind('/'); slash != std::string_view::npos) {
+        raw = raw.substr(slash + 1);
+    }
+    if (contains_ci(raw, "claude-")) {
+        // e.g. claude-opus-5-5, claude-sonnet-5-5-medium, claude-haiku-3-5
+        std::string family = contains_ci(raw, "opus") ? "Opus"
+            : contains_ci(raw, "sonnet") ? "Sonnet"
+            : contains_ci(raw, "haiku") ? "Haiku" : "Claude";
+        // Extract first two numeric version tokens if present (e.g. 5-5 -> 5.5)
+        std::string ver;
+        for (size_t i = 0; i < raw.size(); ++i) {
+            if (raw[i] >= '0' && raw[i] <= '9') {
+                if (!ver.empty() && ver.back() != '.') ver.push_back('.');
+                while (i < raw.size() && raw[i] >= '0' && raw[i] <= '9') {
+                    ver.push_back(raw[i++]);
+                }
+                if (ver.find('.') != std::string::npos) break;
+            }
+        }
+        return ver.empty() ? family : (family + " " + ver);
+    }
+    if (contains_ci(raw, "gemini-")) {
+        // e.g. gemini-4-hydrogen-high -> Gemini 4 Hydrogen
+        std::string out = "Gemini";
+        size_t pos = 7;
+        int parts = 0;
+        while (pos < raw.size() && parts < 2) {
+            size_t dash = raw.find('-', pos);
+            std::string_view tok = (dash == std::string_view::npos) ? raw.substr(pos) : raw.substr(pos, dash - pos);
+            if (!tok.empty() && tok != "high" && tok != "medium" && tok != "low" && tok != "tiered") {
+                out.push_back(' ');
+                char first = tok[0];
+                if (first >= 'a' && first <= 'z') first -= ('a' - 'A');
+                out.push_back(first);
+                out.append(tok.substr(1));
+                ++parts;
+            }
+            if (dash == std::string_view::npos) break;
+            pos = dash + 1;
+        }
+        return out;
+    }
+    if (raw.size() <= 28) return std::string(raw);
+    return model_display_name(kind);
+}
+
+const char *model_display_name(ModelKind kind) {
+    switch (kind) {
+        case ModelKind::ClaudeOpus: return "Opus 5.5";
+        case ModelKind::ClaudeOpusLegacy: return "Opus 4";
+        case ModelKind::ClaudeSonnet: return "Sonnet 4";
+        case ModelKind::ClaudeHaiku: return "Haiku";
+        case ModelKind::GeminiPro: return "Gemini Pro";
+        case ModelKind::GeminiFlash: return "Gemini Flash";
+        case ModelKind::OpenAIO3: return "o3 / Codex";
+        case ModelKind::OpenAIGPT4o: return "GPT-4o";
+        case ModelKind::OpenAIMini: return "GPT-4o mini";
+        case ModelKind::DeepSeek: return "DeepSeek";
+        default: return "AI";
+    }
+}
+
+inline double compute_event_cost_usd(
+    const ModelRates *rates_table,
+    ModelKind kind,
+    int64_t input,
+    int64_t output,
+    int64_t cache_create,
+    int64_t cache_read
+) {
+    constexpr double kInvM = 1.0 / 1000000.0;
+    size_t idx = static_cast<size_t>(kind);
+    if (idx >= static_cast<size_t>(ModelKind::Count)) idx = static_cast<size_t>(ModelKind::Custom);
+    const ModelRates &r = rates_table[idx];
+    return (static_cast<double>(input) * r.input_per_m
+          + static_cast<double>(output) * r.output_per_m
+          + static_cast<double>(cache_create) * r.cache_create_per_m
+          + static_cast<double>(cache_read) * r.cache_read_per_m) * kInvM;
 }
 
 double model_multiplier(std::string_view model) {
@@ -274,7 +451,8 @@ void parse_line(
             key.append(std::to_string(line_idx));
         }
 
-        TokenEvent ev{ts, Provider::Claude, input, output, cache_create, cache_read, model_multiplier(model_sv)};
+        ModelKind mk = classify_model(model_sv, Provider::Claude);
+        TokenEvent ev{ts, Provider::Claude, input, output, cache_create, cache_read, model_multiplier(model_sv), mk, 0.0, format_model_label(model_sv, mk)};
         auto it = st.deduped.find(key);
         if (it == st.deduped.end() || ev.total() > it->second.total()) {
             st.deduped[std::move(key)] = ev;
@@ -296,8 +474,12 @@ void parse_line(
         int64_t ts = extract_string_field(line, "\"timestamp\"", ts_sv) ? parse_iso8601(ts_sv) : 0;
         if (ts <= 0) ts = fallback_mtime;
 
+        std::string_view model_sv = "codex";
+        extract_string_field(line, "\"model\"", model_sv);
+        ModelKind mk = classify_model(model_sv, Provider::Codex);
+
         std::string key = "codex:" + basename_of(file_path) + "#" + std::to_string(line_idx);
-        st.deduped[std::move(key)] = TokenEvent{ts, Provider::Codex, uncached, output, 0, cached, 1.0};
+        st.deduped[std::move(key)] = TokenEvent{ts, Provider::Codex, uncached, output, 0, cached, 1.0, mk, 0.0, format_model_label(model_sv, mk)};
     } else if (provider == Provider::Antigravity) {
         // Antigravity transcript.jsonl
         if (line.find("\"input_tokens\"") == std::string_view::npos &&
@@ -318,8 +500,9 @@ void parse_line(
         std::string_view model_sv = "gemini";
         extract_string_field(line, "\"model\"", model_sv);
 
+        ModelKind mk = classify_model(model_sv, Provider::Antigravity);
         std::string key = "agy:" + agy_convo_id(file_path) + ":" + std::to_string(step_idx);
-        TokenEvent ev{ts, Provider::Antigravity, input, output, 0, cache_read, model_multiplier(model_sv)};
+        TokenEvent ev{ts, Provider::Antigravity, input, output, 0, cache_read, model_multiplier(model_sv), mk, 0.0, format_model_label(model_sv, mk)};
         auto it = st.deduped.find(key);
         if (it == st.deduped.end() || ev.total() > it->second.total()) {
             st.deduped[std::move(key)] = ev;
@@ -344,12 +527,34 @@ void parse_line(
         std::string_view model_sv = "custom";
         extract_string_field(line, "\"model\"", model_sv);
 
+        ModelKind mk = classify_model(model_sv, Provider::Custom);
         std::string key = "custom:" + basename_of(file_path) + "#" + std::to_string(line_idx);
-        st.deduped[std::move(key)] = TokenEvent{ts, Provider::Custom, input, output, 0, cache_read, model_multiplier(model_sv)};
+        st.deduped[std::move(key)] = TokenEvent{ts, Provider::Custom, input, output, 0, cache_read, model_multiplier(model_sv), mk, 0.0, format_model_label(model_sv, mk)};
     }
 }
 
 } // namespace
+
+extern "C" void token_scanner_set_rates(const CModelRateOverride *rates, int32_t count) {
+    ScannerState &st = state();
+    std::lock_guard<std::mutex> lock(st.mu);
+    for (size_t i = 0; i < static_cast<size_t>(ModelKind::Count); ++i) {
+        st.active_rates[i] = kDefaultRates[i];
+    }
+    if (!rates || count <= 0) return;
+    for (int32_t i = 0; i < count; ++i) {
+        int32_t mk = rates[i].model_kind;
+        if (mk >= 0 && mk < static_cast<int32_t>(ModelKind::Count) &&
+            (rates[i].input_per_m > 0 || rates[i].output_per_m > 0)) {
+            st.active_rates[mk] = ModelRates{
+                rates[i].input_per_m,
+                rates[i].output_per_m,
+                rates[i].cache_create_per_m,
+                rates[i].cache_read_per_m
+            };
+        }
+    }
+}
 
 extern "C" void token_scanner_scan(
     const char *home_dir,
@@ -434,11 +639,20 @@ extern "C" void token_scanner_scan(
     int64_t today_input_pool = 0;
     int64_t today_cache_read = 0;
     std::unordered_set<int64_t> active_day_indices;
+    int64_t latest_model_ts = 0;
+    std::string latest_model_label;
 
     for (const auto &[key, ev] : st.deduped) {
         (void)key;
         int64_t tot = ev.total();
         int64_t act = ev.active_total();
+        double ev_cost = compute_event_cost_usd(st.active_rates, ev.model_kind, ev.input, ev.output, ev.cache_create, ev.cache_read);
+        size_t mk_idx = static_cast<size_t>(ev.model_kind);
+        (void)mk_idx;
+        if (tot > 0 && !ev.model_label.empty() && ev.timestamp >= latest_model_ts) {
+            latest_model_ts = ev.timestamp;
+            latest_model_label = ev.model_label;
+        }
 
         if (tot > 0 && ev.timestamp >= start_30d_epoch && ev.timestamp < day_starts_31[30]) {
             const int64_t *it = std::upper_bound(day_starts_31, day_starts_31 + 31, ev.timestamp);
@@ -448,22 +662,26 @@ extern "C" void token_scanner_scan(
                 auto &b = out_result->series30[day_idx];
                 b.total += tot;
                 b.active_total += act;
+                b.cost_usd += ev_cost;
                 if (ev.provider == Provider::Claude) b.claude += tot;
                 else if (ev.provider == Provider::Codex) b.codex += tot;
                 else if (ev.provider == Provider::Antigravity) b.antigravity += tot;
             }
             out_result->month_tokens += tot;
             out_result->month_active_tokens += act;
+            out_result->month_cost_usd += ev_cost;
         }
 
         if (ev.timestamp >= start_7d_epoch) {
             out_result->week_tokens += tot;
             out_result->week_active_tokens += act;
+            out_result->week_cost_usd += ev_cost;
         }
 
         if (ev.timestamp >= start_today_epoch) {
             out_result->today_tokens += tot;
             out_result->today_active_tokens += act;
+            out_result->today_cost_usd += ev_cost;
             if (ev.provider == Provider::Claude) out_result->today_claude += tot;
             else if (ev.provider == Provider::Codex) out_result->today_codex += tot;
             else out_result->today_antigravity += tot;
@@ -495,6 +713,9 @@ extern "C" void token_scanner_scan(
     }
     out_result->streak_days = streak;
     out_result->scanned_file_count = static_cast<int32_t>(files.size());
+
+    // Use most recently active model label
+    std::snprintf(out_result->top_model, sizeof(out_result->top_model), "%s", latest_model_label.c_str());
 
     if (!st.rate_limit_epochs.empty()) {
         int64_t latest = *std::max_element(st.rate_limit_epochs.begin(), st.rate_limit_epochs.end());

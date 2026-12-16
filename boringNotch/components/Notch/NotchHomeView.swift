@@ -272,6 +272,12 @@ struct NotchHomeView: View {
                         .foregroundStyle(.white.opacity(0.45))
 
                     Spacer(minLength: 0)
+
+                    let displayCost = activePoint?.costUSD ?? tokenManager.cost(for: window)
+                    Text(TokenUsageManager.formatUSD(displayCost))
+                        .font(.system(size: 14, weight: .semibold))
+                        .monospacedDigit()
+                        .foregroundStyle(Color(red: 0.20, green: 0.83, blue: 0.60))
                 }
 
                 HStack(spacing: 6) {
@@ -291,7 +297,10 @@ struct NotchHomeView: View {
                         .foregroundStyle(.white.opacity(0.75))
                     Text("· resets \(resetTimeString)")
                         .foregroundStyle(.white.opacity(0.48))
-                    Text("· \(tokenManager.activeSourceLabel)")
+                    let sourceText = tokenManager.detectedModelName.isEmpty
+                        ? tokenManager.activeSourceLabel
+                        : tokenManager.detectedModelName
+                    Text("· \(sourceText)")
                         .foregroundStyle(.white.opacity(0.40))
                         .lineLimit(1)
                 }

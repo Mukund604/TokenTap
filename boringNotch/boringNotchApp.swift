@@ -692,6 +692,7 @@ struct DailyTokenPoint: Identifiable, Equatable {
     let claude: Int
     let codex: Int
     let antigravity: Int
+    let costUSD: Double
 }
 
 struct TokenLeaderboardEntry: Identifiable, Equatable {
@@ -726,6 +727,10 @@ final class TokenUsageManager: ObservableObject {
     @Published private(set) var weekActiveTokens: Int = 0
     @Published private(set) var monthTokens: Int = 0
     @Published private(set) var monthActiveTokens: Int = 0
+    @Published private(set) var todayCostUSD: Double = 0
+    @Published private(set) var weekCostUSD: Double = 0
+    @Published private(set) var monthCostUSD: Double = 0
+    @Published private(set) var detectedModelName: String = ""
     @Published private(set) var fiveHourTokens: Int = 0
     @Published private(set) var fiveHourWeightedTokens: Int = 0
     @Published private(set) var fiveHourResetDate: Date?
@@ -751,6 +756,7 @@ final class TokenUsageManager: ObservableObject {
     private var openRouterMonth: Int = 0
     private var openRouterDailyByDate: [String: Int] = [:]
     private var lastLeaderboardSyncAt: Date = .distantPast
+    private var lastRatesSyncAt: Date = .distantPast
 
     var effectiveFiveHourLimit: Int {
         calibratedFiveHourLimit ?? Defaults[.tokenPlanPreset].defaultFiveHourBudget
@@ -767,6 +773,22 @@ final class TokenUsageManager: ObservableObject {
         case .week: return activeOnly ? weekActiveTokens : weekTokens
         case .month: return activeOnly ? monthActiveTokens : monthTokens
         }
+    }
+
+    func cost(for window: TokenTimeWindow) -> Double {
+        switch window {
+        case .day: return todayCostUSD
+        case .week: return weekCostUSD
+        case .month: return monthCostUSD
+        }
+    }
+
+    static func formatUSD(_ amount: Double) -> String {
+        if amount >= 100 {
+            let rounded = Int(amount.rounded())
+            return "$\(decimalFormatter.string(from: NSNumber(value: rounded)) ?? "\(rounded)")"
+        }
+        return String(format: "$%.2f", amount)
     }
 
     func leaderboard(for window: TokenTimeWindow, activeOnly: Bool = false) -> [TokenLeaderboardEntry] {
@@ -859,7 +881,7 @@ final class TokenUsageManager: ObservableObject {
             "week_active_tokens": weekActiveTokens,
             "month_active_tokens": monthActiveTokens,
             "streak_days": max(streakDays, todayTokens > 0 ? 1 : 0),
-            "primary_model": activeSourceLabel
+            "primary_model": detectedModelName.isEmpty ? activeSourceLabel : detectedModelName
         ]
 
         let anonKey = Defaults[.leaderboardAnonKey].trimmingCharacters(in: .whitespacesAndNewlines)
@@ -917,6 +939,7 @@ final class TokenUsageManager: ObservableObject {
 
     func start() {
         guard pollTask == nil else { return }
+        loadCachedModelRates()
         if todayTokens == 0 {
             let defaults = UserDefaults.standard
             todayTokens = defaults.integer(forKey: "cached_todayTokens")
@@ -926,9 +949,13 @@ final class TokenUsageManager: ObservableObject {
             monthTokens = defaults.integer(forKey: "cached_monthTokens")
             monthActiveTokens = defaults.integer(forKey: "cached_monthActiveTokens")
         }
+        Task { [weak self] in
+            await self?.refreshLiveModelRatesIfNeeded()
+        }
         pollTask = Task { [weak self] in
             while !Task.isCancelled {
                 await self?.refresh()
+                await self?.refreshLiveModelRatesIfNeeded()
                 try? await Task.sleep(for: .seconds(2))
             }
         }
@@ -940,6 +967,94 @@ final class TokenUsageManager: ObservableObject {
             Task { @MainActor in
                 self?.triggerAdditionPreview()
             }
+        }
+    }
+
+    private func loadCachedModelRates() {
+        let defaults = UserDefaults.standard
+        let ts = defaults.double(forKey: "modelRatesSyncedAt")
+        if ts > 0 {
+            lastRatesSyncAt = Date(timeIntervalSince1970: ts)
+        }
+        guard let data = defaults.data(forKey: "cachedModelRatesJSON"),
+              let rows = try? JSONSerialization.jsonObject(with: data) as? [[String: Double]] else {
+            return
+        }
+        applyRatesPayload(rows)
+    }
+
+    private func applyRatesPayload(_ rows: [[String: Double]]) {
+        var overrides: [CModelRateOverride] = rows.compactMap { row in
+            guard let kind = row["kind"],
+                  let inp = row["in"],
+                  let out = row["out"] else { return nil }
+            return CModelRateOverride(
+                model_kind: Int32(kind),
+                input_per_m: inp,
+                output_per_m: out,
+                cache_create_per_m: row["cc"] ?? inp * 1.25,
+                cache_read_per_m: row["cr"] ?? inp * 0.1
+            )
+        }
+        guard !overrides.isEmpty else { return }
+        overrides.withUnsafeBufferPointer { buf in
+            token_scanner_set_rates(buf.baseAddress, Int32(buf.count))
+        }
+    }
+
+    private func refreshLiveModelRatesIfNeeded() async {
+        guard Date().timeIntervalSince(lastRatesSyncAt) >= 86400 else { return }
+        lastRatesSyncAt = Date()
+        guard let url = URL(string: "https://openrouter.ai/api/v1/models") else { return }
+        var req = URLRequest(url: url)
+        req.timeoutInterval = 10
+        guard let (data, resp) = try? await URLSession.shared.data(for: req),
+              let http = resp as? HTTPURLResponse, (200..<300).contains(http.statusCode),
+              let json = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
+              let models = json["data"] as? [[String: Any]] else {
+            return
+        }
+
+        let targets: [(prefix: String, kind: Int)] = [
+            ("anthropic/claude-opus-4.5", 0),
+            ("anthropic/claude-opus-4", 1),
+            ("anthropic/claude-sonnet-4", 2),
+            ("anthropic/claude-haiku", 3),
+            ("google/gemini-2.5-pro", 4),
+            ("google/gemini-2.5-flash", 5),
+            ("openai/o3", 6),
+            ("openai/gpt-4o", 7),
+            ("openai/gpt-4o-mini", 8),
+            ("deepseek/deepseek-chat", 9)
+        ]
+
+        var matched: [Int: [String: Double]] = [:]
+        for m in models {
+            guard let id = m["id"] as? String,
+                  let pricing = m["pricing"] as? [String: Any] else { continue }
+            for t in targets where matched[t.kind] == nil && id.hasPrefix(t.prefix) {
+                let pIn = (Double("\(pricing["prompt"] ?? "")") ?? 0) * 1_000_000
+                let pOut = (Double("\(pricing["completion"] ?? "")") ?? 0) * 1_000_000
+                let pCR = (Double("\(pricing["input_cache_read"] ?? "")") ?? 0) * 1_000_000
+                let pCW = (Double("\(pricing["input_cache_write"] ?? "")") ?? 0) * 1_000_000
+                guard pIn > 0 || pOut > 0 else { continue }
+                matched[t.kind] = [
+                    "kind": Double(t.kind),
+                    "in": pIn,
+                    "out": pOut,
+                    "cc": pCW > 0 ? pCW : pIn * 1.25,
+                    "cr": pCR > 0 ? pCR : pIn * 0.1
+                ]
+            }
+        }
+
+        let rows = Array(matched.values)
+        guard !rows.isEmpty else { return }
+        applyRatesPayload(rows)
+        if let encoded = try? JSONSerialization.data(withJSONObject: rows) {
+            let defaults = UserDefaults.standard
+            defaults.set(encoded, forKey: "cachedModelRatesJSON")
+            defaults.set(Date().timeIntervalSince1970, forKey: "modelRatesSyncedAt")
         }
     }
 
@@ -1040,6 +1155,12 @@ final class TokenUsageManager: ObservableObject {
         weekActiveTokens = result.weekActiveTokens + openRouterWeek
         monthTokens = result.monthTokens + openRouterMonth
         monthActiveTokens = result.monthActiveTokens + openRouterMonth
+        todayCostUSD = result.todayCostUSD
+        weekCostUSD = result.weekCostUSD
+        monthCostUSD = result.monthCostUSD
+        if !result.topModel.isEmpty {
+            detectedModelName = result.topModel
+        }
         let defaults = UserDefaults.standard
         defaults.set(result.todayTokens + openRouterToday, forKey: "cached_todayTokens")
         defaults.set(result.todayActiveTokens + openRouterToday, forKey: "cached_todayActiveTokens")
@@ -1068,7 +1189,8 @@ final class TokenUsageManager: ObservableObject {
                 activeTotal: pt.activeTotal + orTokens,
                 claude: pt.claude,
                 codex: pt.codex,
-                antigravity: pt.antigravity
+                antigravity: pt.antigravity,
+                costUSD: pt.costUSD
             )
         }
 
@@ -1167,6 +1289,10 @@ final class TokenUsageManager: ObservableObject {
         let weekActiveTokens: Int
         let monthTokens: Int
         let monthActiveTokens: Int
+        let todayCostUSD: Double
+        let weekCostUSD: Double
+        let monthCostUSD: Double
+        let topModel: String
         let fiveHourTokens: Int
         let fiveHourWeighted: Int
         let fiveHourResetDate: Date?
@@ -1221,7 +1347,8 @@ final class TokenUsageManager: ObservableObject {
                     activeTotal: Int(b.active_total),
                     claude: Int(b.claude),
                     codex: Int(b.codex),
-                    antigravity: Int(b.antigravity)
+                    antigravity: Int(b.antigravity),
+                    costUSD: b.cost_usd
                 ))
             }
         }
@@ -1232,6 +1359,10 @@ final class TokenUsageManager: ObservableObject {
         let learnedLimit: Int? = raw.learned_five_hour_limit > 0
             ? Int(raw.learned_five_hour_limit)
             : nil
+
+        let topModelStr = withUnsafePointer(to: raw.top_model) { ptr in
+            ptr.withMemoryRebound(to: CChar.self, capacity: 32) { String(cString: $0) }
+        }
 
         return ScanResult(
             scannedFiles: Int(raw.scanned_file_count),
@@ -1245,6 +1376,10 @@ final class TokenUsageManager: ObservableObject {
             weekActiveTokens: Int(raw.week_active_tokens),
             monthTokens: Int(raw.month_tokens),
             monthActiveTokens: Int(raw.month_active_tokens),
+            todayCostUSD: raw.today_cost_usd,
+            weekCostUSD: raw.week_cost_usd,
+            monthCostUSD: raw.month_cost_usd,
+            topModel: topModelStr,
             fiveHourTokens: Int(raw.five_hour_tokens),
             fiveHourWeighted: Int(raw.five_hour_weighted),
             fiveHourResetDate: resetDate,

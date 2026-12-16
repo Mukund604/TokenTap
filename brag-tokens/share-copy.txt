@@ -1,0 +1,8 @@
+Turned my MacBook notch into a live C++ AI token counter.
+
+• Tracks Claude Code, Google Antigravity, and Codex CLI locally
+• 0.0% steady-state CPU with an incremental C++20 log scanner
+• Paper-addition + right-to-left digit flip animation
+• Privacy-first Ranks (prompts & paths never leave your Mac)
+
+Built on boring.notch. Should I open source it?
