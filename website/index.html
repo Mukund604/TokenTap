@@ -6,9 +6,6 @@
   <title>TokenTap — Live AI Token Counter | Mukund Ojha</title>
   <meta name="description" content="A minimal macOS notch utility that counts your Claude Code, Google Antigravity, Codex CLI, and OpenRouter tokens & cost in real time." />
   <meta name="theme-color" content="#faf9f5" />
-  <link rel="preconnect" href="https://fonts.googleapis.com" />
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Anton&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500;600&family=Newsreader:ital,opsz,wght@0,6..72,400..600;1,6..72,400..600&display=swap" rel="stylesheet" />
   <style>
     :root {
       --background: 48 33% 97%;
@@ -41,32 +38,46 @@
       color: hsl(var(--foreground));
     }
 
-    /* Portfolio Top Nav */
+    :focus-visible {
+      outline: 2px solid hsl(var(--accent-vibrant));
+      outline-offset: 3px;
+    }
+
+    a, button {
+      touch-action: manipulation;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    /* Portfolio Top Nav (matches mukundojha.dev) */
     nav.site-nav {
       position: fixed;
       inset: 0 0 auto 0;
       z-index: 50;
-      background: hsl(var(--background) / 0.85);
-      backdrop-filter: blur(14px);
-      -webkit-backdrop-filter: blur(14px);
-      border-bottom: 1px solid hsl(var(--border));
+      background: hsl(var(--background) / 0.8);
+      backdrop-filter: blur(16px) saturate(180%);
+      -webkit-backdrop-filter: blur(16px) saturate(180%);
+      border-bottom: 1px solid hsl(var(--border) / 0.7);
     }
 
     .nav-inner {
       max-width: 1120px;
       margin: 0 auto;
       padding: 0 24px;
-      height: 60px;
+      height: 64px;
       display: flex;
       align-items: center;
       justify-content: space-between;
+      gap: 16px;
     }
 
     .brand {
       font-family: var(--font-display);
       font-size: 1.25rem;
+      letter-spacing: -0.012em;
       color: hsl(var(--foreground));
       text-decoration: none;
+      white-space: nowrap;
+      flex-shrink: 0;
     }
 
     .brand span { color: hsl(var(--accent-vibrant)); }
@@ -74,19 +85,105 @@
     .nav-links {
       display: flex;
       align-items: center;
-      gap: 24px;
+      gap: 28px;
       list-style: none;
     }
 
     .nav-links a {
+      position: relative;
+      display: inline-block;
+      padding: 6px 0;
       font-size: 0.875rem;
       color: hsl(var(--foreground));
-      opacity: 0.72;
+      opacity: 0.75;
       text-decoration: none;
+      white-space: nowrap;
       transition: opacity 0.15s ease, color 0.15s ease;
     }
 
-    .nav-links a:hover { opacity: 1; color: hsl(var(--accent-vibrant-muted)); }
+    .nav-links a::after {
+      content: "";
+      position: absolute;
+      left: 0;
+      bottom: 2px;
+      width: 100%;
+      height: 1px;
+      background: currentColor;
+      transform: scaleX(0);
+      transform-origin: right;
+      transition: transform 0.25s ease;
+    }
+
+    .nav-links a:hover {
+      opacity: 1;
+      color: hsl(var(--accent-vibrant-muted));
+    }
+
+    .nav-links a:hover::after {
+      transform: scaleX(1);
+      transform-origin: left;
+    }
+
+    .nav-toggle {
+      display: none;
+      width: 44px;
+      height: 44px;
+      margin-right: -10px;
+      border: none;
+      background: transparent;
+      color: hsl(var(--foreground));
+      cursor: pointer;
+      place-items: center;
+      border-radius: 10px;
+    }
+
+    .nav-scrim {
+      display: none;
+      position: fixed;
+      inset: 0;
+      z-index: 40;
+      background: hsl(var(--foreground) / 0.25);
+    }
+
+    .nav-scrim.open { display: block; }
+
+    .nav-sheet {
+      display: none;
+      position: fixed;
+      top: 72px;
+      right: 16px;
+      z-index: 50;
+      width: min(16rem, calc(100vw - 2rem));
+      padding: 8px 0;
+      border-radius: 14px;
+      background: hsl(var(--background) / 0.88);
+      backdrop-filter: blur(20px) saturate(180%);
+      -webkit-backdrop-filter: blur(20px) saturate(180%);
+      border: 1px solid hsl(var(--foreground) / 0.1);
+      box-shadow: 0 16px 36px rgba(20, 20, 19, 0.14);
+      list-style: none;
+    }
+
+    .nav-sheet.open { display: block; }
+
+    .nav-sheet a {
+      display: block;
+      padding: 12px 20px;
+      font-size: 0.95rem;
+      color: hsl(var(--foreground));
+      text-decoration: none;
+    }
+
+    .nav-sheet a:hover {
+      background: hsl(var(--foreground) / 0.05);
+      color: hsl(var(--accent-vibrant-muted));
+    }
+
+    @media (max-width: 640px) {
+      .nav-inner { padding: 0 16px; }
+      .nav-links { display: none; }
+      .nav-toggle { display: grid; }
+    }
 
     .container {
       max-width: 1120px;
@@ -219,6 +316,18 @@
       .mb-hide { display: none; }
     }
 
+    @media (max-width: 520px) {
+      .mb-app-name { display: none; }
+      .mac-menubar { padding: 0 12px; }
+      .closed-notch {
+        min-width: 0;
+        width: min(220px, calc(100vw - 128px));
+        padding: 0 10px;
+        gap: 8px;
+      }
+      .notch-cam { display: none; }
+    }
+
     /* Hardware Notch */
     .notch-anchor {
       position: absolute;
@@ -318,10 +427,17 @@
 
     .card-top {
       display: flex;
+      flex-wrap: wrap;
       align-items: center;
       justify-content: space-between;
       margin-bottom: 12px;
       gap: 6px;
+    }
+
+    .card-top-right {
+      display: flex;
+      gap: 6px;
+      flex-wrap: wrap;
     }
 
     .seg-group {
@@ -351,11 +467,20 @@
 
     .hero-counter-row {
       display: flex;
+      flex-wrap: wrap;
       align-items: flex-end;
       justify-content: space-between;
       margin-bottom: 8px;
       gap: 10px;
     }
+
+    .hero-counter-main {
+      display: flex;
+      align-items: baseline;
+      gap: 8px;
+    }
+
+    .hero-cost-col { text-align: right; }
 
     .hero-number {
       font-family: var(--font-mono);
@@ -517,6 +642,24 @@
       width: 100%;
       display: block;
       aspect-ratio: 16 / 9;
+      object-fit: cover;
+    }
+
+    section.block-compact {
+      padding-top: 12px;
+    }
+
+    .quota-label-spaced {
+      margin-top: 4px;
+    }
+
+    @media (max-width: 640px) {
+      .container { padding: 0 16px; }
+      .hero-head { padding-top: 88px; padding-bottom: 28px; }
+      section.block { padding: 48px 0; }
+      section.block-compact { padding-top: 8px; }
+      .download-bar { padding: 20px; margin-top: 28px; }
+      .desktop-canvas { padding: 16px 12px 20px; }
     }
 
     /* Editorial Spec Rows (Zero SaaS cards) */
@@ -598,7 +741,7 @@
   </style>
 </head>
 <body>
-  <nav class="site-nav">
+  <nav class="site-nav" aria-label="Primary">
     <div class="nav-inner">
       <a href="https://mukundojha.dev" class="brand">Mukund Ojha<span>.</span></a>
       <ul class="nav-links">
@@ -607,8 +750,22 @@
         <li><a href="#demo">Film</a></li>
         <li><a href="#download">Download</a></li>
       </ul>
+      <button type="button" class="nav-toggle" id="navToggle" aria-label="Open menu" aria-expanded="false" aria-controls="navSheet">
+        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true">
+          <line x1="4" y1="7" x2="20" y2="7" />
+          <line x1="4" y1="12" x2="20" y2="12" />
+          <line x1="4" y1="17" x2="20" y2="17" />
+        </svg>
+      </button>
     </div>
   </nav>
+  <div class="nav-scrim" id="navScrim"></div>
+  <ul class="nav-sheet" id="navSheet">
+    <li><a href="https://mukundojha.dev/#projects">Work</a></li>
+    <li><a href="https://mukundojha.dev/blog">Blog</a></li>
+    <li><a href="#demo">Film</a></li>
+    <li><a href="#download">Download</a></li>
+  </ul>
 
   <main class="container">
     <header class="hero-head">
@@ -630,13 +787,13 @@
       <div class="mac-menubar">
         <div class="mb-left">
           <strong></strong>
-          <span><strong>TokenTap</strong></span>
+          <span class="mb-app-name"><strong>TokenTap</strong></span>
           <span class="mb-hide">File</span>
           <span class="mb-hide">View</span>
         </div>
 
         <div class="notch-anchor">
-          <button class="closed-notch" id="closedNotchBtn" title="Click to collapse or expand">
+          <button type="button" class="closed-notch" id="closedNotchBtn" aria-expanded="true" title="Click to collapse or expand">
             <span class="notch-left">
               <span class="live-dot"></span>
               <span>Mukund</span>
@@ -656,18 +813,18 @@
         <div class="open-card" id="openCard">
           <div class="card-top">
             <div class="seg-group" id="tabGroup">
-              <button class="seg-btn active" data-tab="usage">Usage</button>
-              <button class="seg-btn" data-tab="ranks">Ranks</button>
+              <button type="button" class="seg-btn active" data-tab="usage">Usage</button>
+              <button type="button" class="seg-btn" data-tab="ranks">Ranks</button>
             </div>
-            <div style="display:flex;gap:6px;">
+            <div class="card-top-right">
               <div class="seg-group" id="modeGroup">
-                <button class="seg-btn active" data-mode="all">All</button>
-                <button class="seg-btn" data-mode="active">Active</button>
+                <button type="button" class="seg-btn active" data-mode="all">All</button>
+                <button type="button" class="seg-btn" data-mode="active">Active</button>
               </div>
               <div class="seg-group" id="rangeGroup">
-                <button class="seg-btn active" data-range="1D">1D</button>
-                <button class="seg-btn" data-range="1W">1W</button>
-                <button class="seg-btn" data-range="1M">1M</button>
+                <button type="button" class="seg-btn active" data-range="1D">1D</button>
+                <button type="button" class="seg-btn" data-range="1W">1W</button>
+                <button type="button" class="seg-btn" data-range="1M">1M</button>
               </div>
             </div>
           </div>
@@ -675,15 +832,15 @@
           <div id="usagePane">
             <div class="hero-counter-row">
               <div>
-                <div style="display:flex;align-items:baseline;gap:8px;">
+                <div class="hero-counter-main">
                   <div class="hero-number" id="heroCounter">15,572,394</div>
                   <span class="window-tag" id="windowTag">Today</span>
                 </div>
                 <div class="addition-drop" id="additionDrop">+ 1,248</div>
               </div>
-              <div style="text-align:right;">
+              <div class="hero-cost-col">
                 <div class="cost-green" id="costReadout">$14.82</div>
-                <div class="quota-label" style="margin-top:4px;">5h 34% · Gemini 4 Hydrogen</div>
+                <div class="quota-label quota-label-spaced">5h 34% · Gemini 4 Hydrogen</div>
                 <div class="quota-bar"><div class="quota-fill"></div></div>
               </div>
             </div>
@@ -742,8 +899,8 @@
         </div>
 
         <div class="stage-controls">
-          <button class="sim-btn" id="simAddBtn">+ Simulate 1,248 tokens</button>
-          <button class="sim-btn" id="toggleNotchBtn">Collapse / Expand Notch</button>
+          <button type="button" class="sim-btn" id="simAddBtn">+ Simulate 1,248 tokens</button>
+          <button type="button" class="sim-btn" id="toggleNotchBtn">Collapse / Expand Notch</button>
         </div>
       </div>
     </section>
@@ -758,7 +915,7 @@
       </div>
     </section>
 
-    <section class="block" style="padding-top:12px;">
+    <section class="block block-compact">
       <div class="spec-list">
         <div class="spec-row">
           <div class="spec-key">Scanner</div>
@@ -791,106 +948,6 @@
     </div>
   </footer>
 
-  <script>
-    let totalTokens = 15572394;
-    let activeTokens = 4812090;
-    let costUSD = 14.82;
-    let mode = "all";
-    let range = "1D";
-    let collapsed = false;
-
-    const closedCounter = document.getElementById("closedCounter");
-    const heroCounter = document.getElementById("heroCounter");
-    const costReadout = document.getElementById("costReadout");
-    const windowTag = document.getElementById("windowTag");
-    const additionDrop = document.getElementById("additionDrop");
-    const openCard = document.getElementById("openCard");
-    const usagePane = document.getElementById("usagePane");
-    const ranksPane = document.getElementById("ranksPane");
-
-    function renderCounters() {
-      const mult = range === "1D" ? 1 : range === "1W" ? 4.6 : 16.2;
-      const base = mode === "all" ? totalTokens : activeTokens;
-      const value = Math.round(base * mult).toLocaleString("en-US");
-      closedCounter.textContent = totalTokens.toLocaleString("en-US");
-      heroCounter.textContent = value;
-      windowTag.textContent = range === "1D" ? "Today" : range === "1W" ? "7D" : "30D";
-      const c = costUSD * mult;
-      costReadout.textContent = c >= 100 ? `$${Math.round(c)}` : `$${c.toFixed(2)}`;
-    }
-
-    // Auto-play launch video when scrolled into view
-    const launchVideo = document.getElementById("launchVideo");
-    if (launchVideo && "IntersectionObserver" in window) {
-      const observer = new IntersectionObserver((entries) => {
-        entries.forEach((entry) => {
-          if (entry.isIntersecting) {
-            launchVideo.play().catch(() => {});
-          } else {
-            launchVideo.pause();
-          }
-        });
-      }, { threshold: 0.45 });
-      observer.observe(launchVideo);
-    }
-
-    document.getElementById("simAddBtn").addEventListener("click", () => {
-      const delta = 1248;
-      additionDrop.textContent = `+ ${delta.toLocaleString("en-US")}`;
-      additionDrop.classList.add("show");
-      setTimeout(() => {
-        totalTokens += delta;
-        activeTokens += Math.round(delta * 0.42);
-        costUSD += 0.04;
-        renderCounters();
-        additionDrop.classList.remove("show");
-      }, 420);
-    });
-
-    function toggleNotch() {
-      collapsed = !collapsed;
-      openCard.classList.toggle("collapsed", collapsed);
-    }
-
-    document.getElementById("closedNotchBtn").addEventListener("click", toggleNotch);
-    document.getElementById("toggleNotchBtn").addEventListener("click", toggleNotch);
-
-    document.getElementById("tabGroup").addEventListener("click", (e) => {
-      const btn = e.target.closest(".seg-btn");
-      if (!btn) return;
-      document.querySelectorAll("#tabGroup .seg-btn").forEach((b) => b.classList.remove("active"));
-      btn.classList.add("active");
-      const tab = btn.dataset.tab;
-      usagePane.style.display = tab === "usage" ? "block" : "none";
-      ranksPane.classList.toggle("active", tab === "ranks");
-    });
-
-    document.getElementById("modeGroup").addEventListener("click", (e) => {
-      const btn = e.target.closest(".seg-btn");
-      if (!btn) return;
-      document.querySelectorAll("#modeGroup .seg-btn").forEach((b) => b.classList.remove("active"));
-      btn.classList.add("active");
-      mode = btn.dataset.mode;
-      renderCounters();
-    });
-
-    const paths = {
-      "1D": "M 0 68 C 55 66, 95 50, 140 52 C 190 54, 235 30, 285 34 C 340 38, 390 12, 440 10",
-      "1W": "M 0 62 C 60 48, 105 58, 160 42 C 215 26, 265 36, 320 20 C 375 16, 405 10, 440 14",
-      "1M": "M 0 72 C 65 68, 115 60, 175 48 C 235 40, 285 24, 350 18 C 395 14, 420 8, 440 8"
-    };
-
-    document.getElementById("rangeGroup").addEventListener("click", (e) => {
-      const btn = e.target.closest(".seg-btn");
-      if (!btn) return;
-      document.querySelectorAll("#rangeGroup .seg-btn").forEach((b) => b.classList.remove("active"));
-      btn.classList.add("active");
-      range = btn.dataset.range;
-      renderCounters();
-      const d = paths[range];
-      document.getElementById("curvePath").setAttribute("d", d);
-      document.getElementById("areaPath").setAttribute("d", `${d} L 440 82 L 0 82 Z`);
-    });
-  </script>
+  <script src="app.js" defer></script>
 </body>
 </html>
