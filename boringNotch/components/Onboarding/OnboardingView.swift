@@ -124,7 +124,7 @@ struct OnboardingView: View {
                     Circle()
                         .fill(accent)
                         .frame(width: 6.5, height: 6.5)
-                    Text(personalName.trimmingCharacters(in: .whitespaces).isEmpty ? "Mukund" : personalName)
+                    Text(personalName.trimmingCharacters(in: .whitespaces).isEmpty ? "You" : personalName)
                         .font(.system(size: 12.5, weight: .medium))
                         .foregroundStyle(.white.opacity(0.86))
                 }
@@ -147,8 +147,8 @@ struct OnboardingView: View {
             )
 
             VStack(alignment: .leading, spacing: 12) {
-                labeledField("Closed Notch Name", placeholder: "e.g. Mukund", text: $personalName)
-                labeledField("Leaderboard Handle", placeholder: "e.g. @mukund604", text: $leaderboardHandle)
+                labeledField("Closed Notch Name", placeholder: "e.g. Alex", text: $personalName)
+                labeledField("Leaderboard Handle", placeholder: "e.g. @alex", text: $leaderboardHandle)
             }
         }
     }

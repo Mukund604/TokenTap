@@ -793,7 +793,7 @@ final class TokenUsageManager: ObservableObject {
 
     func leaderboard(for window: TokenTimeWindow, activeOnly: Bool = false) -> [TokenLeaderboardEntry] {
         let handle = Defaults[.leaderboardHandle].trimmingCharacters(in: .whitespacesAndNewlines)
-        let cleanHandle = handle.isEmpty ? "@mukund604" : handle
+        let cleanHandle = handle.isEmpty ? "@you" : handle
         let you = TokenLeaderboardEntry(
             id: "you",
             handle: cleanHandle,
@@ -864,7 +864,7 @@ final class TokenUsageManager: ObservableObject {
             .map { String(format: "%02x", $0) }
             .joined()
         let handle = Defaults[.leaderboardHandle].trimmingCharacters(in: .whitespacesAndNewlines)
-        let cleanHandle = handle.isEmpty ? "@mukund604" : handle
+        let cleanHandle = handle.isEmpty ? "@you" : handle
         let dayFmt = DateFormatter()
         dayFmt.dateFormat = "yyyy-MM-dd"
 

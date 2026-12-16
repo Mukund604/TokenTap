@@ -256,8 +256,8 @@ extension Defaults.Keys {
     }
 
     // MARK: Token Counter
-    static let personalName = Key<String>("personalName", default: "Mukund")
-    static let leaderboardHandle = Key<String>("leaderboardHandle", default: "@mukund604")
+    static let personalName = Key<String>("personalName", default: "")
+    static let leaderboardHandle = Key<String>("leaderboardHandle", default: "")
     static let tokenPlanPreset = Key<TokenPlanPreset>("tokenPlanPreset", default: .claudePro)
     static let tokenAuroraTheme = Key<TokenAuroraTheme>("tokenAuroraTheme", default: .indigoAmber)
     static let showTokenDeltaFlash = Key<Bool>("showTokenDeltaFlash", default: true)
