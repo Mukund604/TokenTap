@@ -71,6 +71,17 @@ class AppDelegate: NSObject, NSApplicationDelegate {
         return false
     }
 
+    func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows flag: Bool) -> Bool {
+        Task { @MainActor in
+            if Defaults[.showOnAllDisplays] {
+                self.viewModels.values.forEach { $0.open() }
+            } else {
+                self.vm.open()
+            }
+        }
+        return true
+    }
+
     func applicationWillTerminate(_ notification: Notification) {
         NotificationCenter.default.removeObserver(self)
         if let observer = screenLockedObserver {
