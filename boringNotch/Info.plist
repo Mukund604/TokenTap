@@ -12,7 +12,13 @@
 		<true/>
 	</dict>
 	<key>SUEnableAutomaticChecks</key>
-	<false/>
+	<true/>
+	<key>SUFeedURL</key>
+	<string>https://mukundojha.dev/tokentap/appcast.xml</string>
+	<key>SUPublicEDKey</key>
+	<string>jyQ5MGNwW5Vzjh7iC/k7DKrpa3bKW6dNKwMxxtoO9es=</string>
+	<key>SUScheduledCheckInterval</key>
+	<integer>86400</integer>
 	<key>UTImportedTypeDeclarations</key>
 	<array>
 		<dict/>
