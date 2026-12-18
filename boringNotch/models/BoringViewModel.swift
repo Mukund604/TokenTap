@@ -102,6 +102,12 @@ class BoringViewModel: NSObject, ObservableObject {
             .store(in: &cancellables)
     }
 
+    /// Top inset of the physical MacBook hardware notch (`0` on non-notched displays).
+    var hardwareNotchTopInset: CGFloat {
+        let currentScreen = screenUUID.flatMap { NSScreen.screen(withUUID: $0) } ?? NSScreen.main
+        return max(0, currentScreen?.safeAreaInsets.top ?? 0)
+    }
+
     // Computed property for effective notch height
     var effectiveClosedNotchHeight: CGFloat {
         let currentScreen = screenUUID.flatMap { NSScreen.screen(withUUID: $0) }

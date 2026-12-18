@@ -30,7 +30,7 @@ struct DynamicNotchApp: App {
     }
 
     var body: some Scene {
-        MenuBarExtra("boring.notch", systemImage: "sparkle", isInserted: $showMenuBarIcon) {
+        MenuBarExtra("TokenTap", systemImage: "sparkle", isInserted: .constant(false)) {
             Button("Settings") {
                 SettingsWindowController.shared.showWindow()
             }
@@ -740,11 +740,16 @@ final class TokenUsageManager: ObservableObject {
     @Published private(set) var lastDelta: Int = 0
     @Published private(set) var lastActiveDelta: Int = 0
     @Published private(set) var isShowingDeltaFlash: Bool = false
+    @Published private(set) var isCommitGlowActive: Bool = false
+    @Published private(set) var impactGlowIntensity: Double = 0.0
+    @Published private(set) var isStreaming: Bool = false
     @Published private(set) var activeSourceLabel: String = "Claude + Codex"
     @Published private(set) var lastScanHasFiles: Bool = false
 
     private var pollTask: Task<Void, Never>?
+    private var impactGlowTask: Task<Void, Never>?
     private var flashHideTask: Task<Void, Never>?
+    private var streamingHideTask: Task<Void, Never>?
     private var demoResetTask: Task<Void, Never>?
     private var demoBonus: Int = 0
     private var committedTotal: Int = 0
@@ -1086,14 +1091,33 @@ final class TokenUsageManager: ObservableObject {
             }
             flashHideTask?.cancel()
             flashHideTask = Task { [weak self] in
-                // Phase 1: hold `delta +` directly below total so it reads like paper addition
-                try? await Task.sleep(for: .milliseconds(850))
+                // Phase 1: hold `delta +` so user reads the incoming tokens before flight & commit
+                try? await Task.sleep(for: .milliseconds(1150))
                 guard !Task.isCancelled, let self else { return }
-                // Phase 2: merge upward and flip the counter digits
-                withAnimation(.spring(response: 0.36, dampingFraction: 0.80)) {
+                // Phase 2: merge upward, trigger emerald commit glow, and flip the counter digits
+                withAnimation(.spring(response: 0.34, dampingFraction: 0.76)) {
                     self.isShowingDeltaFlash = false
+                    self.isCommitGlowActive = true
                     self.todayTokens = self.committedTotal
                     self.todayActiveTokens = self.committedActiveTotal
+                }
+                // Phase 2b: Red impact glow curve — ramp up (260ms) -> hold at peak bright red (550ms) -> smooth decay (1150ms)
+                self.impactGlowTask?.cancel()
+                self.impactGlowTask = Task { @MainActor [weak self] in
+                    guard let self else { return }
+                    withAnimation(.timingCurve(0.25, 0.1, 0.25, 1.0, duration: 0.26)) {
+                        self.impactGlowIntensity = 1.0
+                    }
+                    try? await Task.sleep(for: .milliseconds(810)) // 260ms rise + 550ms peak hold
+                    guard !Task.isCancelled else { return }
+                    withAnimation(.timingCurve(0.22, 1.0, 0.36, 1.0, duration: 1.15)) {
+                        self.impactGlowIntensity = 0.0
+                    }
+                }
+                try? await Task.sleep(for: .milliseconds(480))
+                guard !Task.isCancelled else { return }
+                withAnimation(.easeOut(duration: 0.32)) {
+                    self.isCommitGlowActive = false
                 }
             }
         } else {
@@ -1139,6 +1163,13 @@ final class TokenUsageManager: ObservableObject {
         if hasCompletedInitialScan && targetToday > max(todayTokens, committedTotal) {
             let delta = targetToday - max(todayTokens, committedTotal)
             let actDelta = max(0, targetActive - max(todayActiveTokens, committedActiveTotal))
+            isStreaming = true
+            streamingHideTask?.cancel()
+            streamingHideTask = Task { @MainActor [weak self] in
+                try? await Task.sleep(for: .seconds(4.5))
+                guard !Task.isCancelled else { return }
+                self?.isStreaming = false
+            }
             animatePaperAddition(delta: delta, activeDelta: actDelta, newTotal: targetToday, newActive: targetActive)
         } else if !isShowingDeltaFlash {
             todayTokens = targetToday
@@ -1398,5 +1429,23 @@ final class TokenUsageManager: ObservableObject {
 
     static func formatCompact(_ count: Int) -> String {
         decimalFormatter.string(from: NSNumber(value: count)) ?? "\(count)"
+    }
+
+    static func formatClosedNotch(_ count: Int) -> String {
+        guard count >= 10_000_000 else {
+            return formatCompact(count)
+        }
+        var exp = Int(floor(log10(Double(count))))
+        var mantissa = Double(count) / pow(10.0, Double(exp))
+        if (mantissa * 100).rounded() >= 1000 {
+            exp += 1
+            mantissa = 1.0
+        }
+        let superscripts: [Character: Character] = [
+            "0": "⁰", "1": "¹", "2": "²", "3": "³", "4": "⁴",
+            "5": "⁵", "6": "⁶", "7": "⁷", "8": "⁸", "9": "⁹"
+        ]
+        let expStr = String(String(exp).map { superscripts[$0] ?? $0 })
+        return String(format: "%.2f×10%@", mantissa, expStr)
     }
 }

@@ -5,6 +5,7 @@
 //  Obsidian Glass live AI token tracker & leaderboard.
 //
 
+import AppKit
 import Defaults
 import SwiftUI
 
@@ -24,11 +25,13 @@ struct NotchHomeView: View {
     @Default(.showActiveTokensOnly) private var showActiveOnly
     @Default(.showTokenDeltaFlash) private var showTokenDeltaFlash
     @Default(.leaderboardSyncEnabled) private var leaderboardSyncEnabled
+    @Default(.leaderboardHandle) private var leaderboardHandle
 
     @Namespace private var navNamespace
     @State private var mode: TokenCardMode = .usage
     @State private var window: TokenTimeWindow = .day
     @State private var hoveredIndex: Int?
+    @State private var copiedShareCard: Bool = false
 
     private var isHighUtilization: Bool {
         tokenManager.fiveHourUtilization >= 0.85
@@ -113,8 +116,10 @@ struct NotchHomeView: View {
 
                 if mode == .usage {
                     usageContent
+                        .transition(.opacity.combined(with: .scale(scale: 0.985)))
                 } else {
                     ranksContent
+                        .transition(.opacity.combined(with: .scale(scale: 0.985)))
                 }
             }
         }
@@ -224,6 +229,28 @@ struct NotchHomeView: View {
                 RoundedRectangle(cornerRadius: 7, style: .continuous)
                     .fill(Color.white.opacity(0.05))
             )
+
+            Button {
+                copyShareCardToClipboard()
+            } label: {
+                HStack(spacing: 4) {
+                    Image(systemName: copiedShareCard ? "checkmark" : "square.and.arrow.up")
+                        .font(.system(size: 11.5, weight: .semibold))
+                    if copiedShareCard {
+                        Text("Copied")
+                            .font(.system(size: 10.5, weight: .semibold))
+                    }
+                }
+                .foregroundStyle(copiedShareCard ? Color(red: 0.20, green: 0.83, blue: 0.60) : .white.opacity(0.65))
+                .padding(.horizontal, copiedShareCard ? 8 : 0)
+                .frame(minWidth: 26, minHeight: 26)
+                .background(
+                    RoundedRectangle(cornerRadius: 6, style: .continuous)
+                        .fill(copiedShareCard ? Color(red: 0.20, green: 0.83, blue: 0.60).opacity(0.14) : Color.white.opacity(0.06))
+                )
+            }
+            .buttonStyle(.plain)
+            .help("Copy stats card PNG to clipboard")
         }
     }
 
@@ -236,46 +263,60 @@ struct NotchHomeView: View {
                 let showPaperAdd = showTokenDeltaFlash && tokenManager.isShowingDeltaFlash && delta > 0 && activePoint == nil
 
                 HStack(alignment: .firstTextBaseline, spacing: 8) {
-                    VStack(alignment: .trailing, spacing: 2) {
-                        FlippingTokenText(
-                            value: headlineTokens,
-                            fontSize: 34,
-                            weight: .semibold,
-                            tracking: -0.9,
-                            color: .white.opacity(0.96)
-                        )
-
-                        if showPaperAdd {
-                            VStack(alignment: .trailing, spacing: 3) {
-                                HStack(spacing: 4) {
-                                    Text(TokenUsageManager.formatCompact(delta))
-                                        .font(.system(size: 14, weight: .semibold))
-                                        .monospacedDigit()
-                                    Text("+")
-                                        .font(.system(size: 14, weight: .bold))
-                                }
-                                .foregroundStyle(accentColor)
-
-                                Rectangle()
-                                    .fill(Color.white.opacity(0.28))
-                                    .frame(height: 0.75)
-                            }
-                            .transition(.asymmetric(
-                                insertion: .move(edge: .bottom).combined(with: .opacity),
-                                removal: .move(edge: .top).combined(with: .opacity)
-                            ))
-                        }
+                    FlippingTokenText(
+                        value: headlineTokens,
+                        fontSize: 34,
+                        weight: .semibold,
+                        tracking: -0.9,
+                        color: tokenManager.isCommitGlowActive
+                            ? Color(red: 0.76, green: 0.98, blue: 0.88)
+                            : .white.opacity(0.96)
+                    )
+                    .scaleEffect(tokenManager.isCommitGlowActive ? 1.12 : 1.0, anchor: .leading)
+                    .offset(x: tokenManager.isCommitGlowActive ? 18 : 0)
+                    .shadow(
+                        color: tokenManager.isCommitGlowActive
+                            ? Color(red: 0.24, green: 0.90, blue: 0.64).opacity(0.65)
+                            : .clear,
+                        radius: 14
+                    )
+                    .animation(.spring(response: 0.38, dampingFraction: 0.26), value: tokenManager.isCommitGlowActive)
+                    .contentShape(Rectangle())
+                    .onTapGesture {
+                        tokenManager.triggerAdditionPreview()
                     }
+                    .help("Click to preview token addition")
 
                     Text(activePoint?.label ?? windowLabel)
                         .font(.system(size: 13, weight: .medium))
                         .foregroundStyle(.white.opacity(0.45))
 
+                    if showPaperAdd {
+                        Text("+\(TokenUsageManager.formatCompact(delta))")
+                            .font(.system(size: 12.5, weight: .semibold))
+                            .monospacedDigit()
+                            .foregroundStyle(Color(red: 0.24, green: 0.86, blue: 0.60))
+                            .padding(.horizontal, 7)
+                            .padding(.vertical, 2.5)
+                            .background(
+                                Capsule()
+                                    .fill(Color(red: 0.20, green: 0.83, blue: 0.60).opacity(0.12))
+                                    .overlay(
+                                        Capsule()
+                                            .strokeBorder(Color(red: 0.20, green: 0.83, blue: 0.60).opacity(0.26), lineWidth: 0.5)
+                                    )
+                            )
+                            .transition(.asymmetric(
+                                insertion: .offset(y: 8).combined(with: .opacity),
+                                removal: .offset(y: -10).combined(with: .opacity).combined(with: .scale(scale: 0.92))
+                            ))
+                    }
+
                     Spacer(minLength: 0)
 
                     let displayCost = activePoint?.costUSD ?? tokenManager.cost(for: window)
                     Text(TokenUsageManager.formatUSD(displayCost))
-                        .font(.system(size: 14, weight: .semibold))
+                        .font(.system(size: 15, weight: .semibold, design: .serif))
                         .monospacedDigit()
                         .foregroundStyle(Color(red: 0.20, green: 0.83, blue: 0.60))
                 }
@@ -326,98 +367,36 @@ struct NotchHomeView: View {
     // MARK: - Ranks View
 
     private var ranksContent: some View {
-        let ranked = Array(tokenManager.leaderboard(for: window, activeOnly: showActiveOnly).enumerated())
-        let maxCount = max(ranked.map { tokens(for: $0.element, in: window) }.max() ?? 1, 1)
+        VStack(spacing: 10) {
+            Spacer(minLength: 0)
 
-        return VStack(spacing: 0) {
-            ScrollView(.vertical, showsIndicators: false) {
-                LazyVStack(spacing: 3) {
-                    ForEach(ranked, id: \.element.id) { idx, entry in
-                        let count = tokens(for: entry, in: window)
-                        let shareRatio = min(max(CGFloat(count) / CGFloat(maxCount), 0), 1)
-
-                        HStack(spacing: 10) {
-                            Text(String(format: "%02d", idx + 1))
-                                .font(.system(size: 11.5, weight: .medium))
-                                .monospacedDigit()
-                                .foregroundStyle(entry.isYou ? accentColor : .white.opacity(0.38))
-                                .frame(width: 24, alignment: .leading)
-
-                            VStack(alignment: .leading, spacing: 1) {
-                                HStack(spacing: 6) {
-                                    Text(entry.handle)
-                                        .font(.system(size: 12.5, weight: entry.isYou ? .semibold : .medium))
-                                        .foregroundStyle(.white.opacity(0.94))
-                                        .lineLimit(1)
-                                    if entry.isYou {
-                                        Text("YOU")
-                                            .font(.system(size: 9, weight: .semibold))
-                                            .foregroundStyle(accentColor)
-                                            .padding(.horizontal, 5)
-                                            .padding(.vertical, 1.5)
-                                            .background(
-                                                Capsule()
-                                                    .fill(accentColor.opacity(0.16))
-                                            )
-                                    }
-                                }
-                                Text("\(entry.streakDays)d · \(entry.primaryModel)")
-                                    .font(.system(size: 10.5))
-                                    .foregroundStyle(.white.opacity(0.45))
-                                    .lineLimit(1)
-                            }
-
-                            Spacer()
-
-                            ZStack(alignment: .leading) {
-                                Capsule()
-                                    .fill(Color.white.opacity(0.07))
-                                    .frame(width: 36, height: 3.5)
-                                Capsule()
-                                    .fill(accentColor.opacity(0.72))
-                                    .frame(width: shareRatio > 0 ? max(4, 36 * shareRatio) : 0, height: 3.5)
-                            }
-
-                            Text(TokenUsageManager.formatCompact(count))
-                                .font(.system(size: 12, weight: .semibold))
-                                .monospacedDigit()
-                                .foregroundStyle(.white.opacity(0.94))
-                                .lineLimit(1)
-                                .fixedSize()
-                                .padding(.horizontal, 9)
-                                .padding(.vertical, 3.5)
-                                .background(
-                                    RoundedRectangle(cornerRadius: 6, style: .continuous)
-                                        .fill(Color.white.opacity(0.06))
-                                )
-                        }
-                        .padding(.horizontal, 10)
-                        .padding(.vertical, 4)
-                        .background(
-                            RoundedRectangle(cornerRadius: 8, style: .continuous)
-                                .fill(entry.isYou ? Color.white.opacity(0.05) : .clear)
-                                .overlay(
-                                    RoundedRectangle(cornerRadius: 8, style: .continuous)
-                                        .stroke(entry.isYou ? accentColor.opacity(0.32) : .clear, lineWidth: 0.5)
-                                )
-                        )
-                    }
-                }
+            ZStack {
+                Circle()
+                    .fill(accentColor.opacity(0.14))
+                    .frame(width: 40, height: 40)
+                    .overlay(
+                        Circle()
+                            .stroke(accentColor.opacity(0.32), lineWidth: 0.75)
+                    )
+                Image(systemName: "trophy.fill")
+                    .font(.system(size: 16, weight: .semibold))
+                    .foregroundStyle(accentColor)
             }
 
-            if !leaderboardSyncEnabled || ranked.count <= 1 {
-                Text(leaderboardSyncEnabled
-                     ? "Syncing live rankings…"
-                     : "Local-only mode · Enable Leaderboard Sync in Settings (⌘,) to rank with others.")
-                    .font(.system(size: 11))
-                    .foregroundStyle(.white.opacity(0.42))
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .padding(.horizontal, 6)
-                    .padding(.top, 6)
+            VStack(spacing: 4) {
+                Text("Coming Soon")
+                    .font(.system(size: 16, weight: .semibold))
+                    .foregroundStyle(.white.opacity(0.95))
+                Text("Global & friend token ranks are launching soon.")
+                    .font(.system(size: 12))
+                    .foregroundStyle(.white.opacity(0.5))
+                    .multilineTextAlignment(.center)
             }
+
+            Spacer(minLength: 0)
         }
-        .padding(.horizontal, 16)
-        .padding(.top, 8)
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .padding(.horizontal, 24)
         .padding(.bottom, 12)
     }
 
@@ -591,37 +570,173 @@ struct FlippingTokenText: View {
     var color: Color = .white.opacity(0.95)
 
     var body: some View {
-        let formatted = TokenUsageManager.formatCompact(value)
-        let chars = Array(formatted)
-        HStack(spacing: 0) {
-            ForEach(Array(chars.enumerated()), id: \.offset) { idx, ch in
-                let colFromRight = chars.count - 1 - idx
-                if ch.isNumber {
-                    ZStack {
-                        Text(String(ch))
-                            .font(.system(size: fontSize, weight: weight))
-                            .tracking(tracking)
-                            .monospacedDigit()
-                            .foregroundStyle(color)
-                            .id("col-\(colFromRight)-\(ch)")
-                            .transition(.asymmetric(
-                                insertion: .move(edge: .bottom).combined(with: .opacity),
-                                removal: .move(edge: .top).combined(with: .opacity)
-                            ))
-                    }
-                    .clipped()
-                    .animation(
-                        .spring(response: 0.34, dampingFraction: 0.78)
-                            .delay(Double(min(colFromRight, 10)) * 0.016),
-                        value: formatted
-                    )
-                } else {
-                    Text(String(ch))
-                        .font(.system(size: fontSize, weight: weight))
-                        .tracking(tracking)
-                        .foregroundStyle(color.opacity(0.85))
+        Text(TokenUsageManager.formatCompact(value))
+            .font(.system(size: fontSize, weight: weight, design: .serif))
+            .tracking(tracking)
+            .monospacedDigit()
+            .foregroundStyle(color)
+            .contentTransition(.numericText(value: Double(value)))
+            .animation(.spring(response: 0.32, dampingFraction: 0.82), value: value)
+    }
+}
+
+extension NotchHomeView {
+    @MainActor
+    private func copyShareCardToClipboard() {
+        let handleTrimmed = leaderboardHandle.trimmingCharacters(in: .whitespacesAndNewlines)
+        let handleLabel = handleTrimmed.isEmpty ? "TokenTap" : "TokenTap · \(handleTrimmed)"
+        let tokens = tokenManager.total(for: window, activeOnly: showActiveOnly)
+        let cost = tokenManager.cost(for: window)
+        let entries = tokenManager.leaderboard(for: window, activeOnly: showActiveOnly)
+        let rankIdx = entries.firstIndex(where: { $0.isYou }).map { String(format: "#%02d", $0 + 1) } ?? "#01"
+        let model = tokenManager.detectedModelName.isEmpty ? tokenManager.activeSourceLabel : tokenManager.detectedModelName
+
+        let card = ShareStatsCard(
+            header: handleLabel,
+            windowLabel: window == .day ? "today" : window == .week ? "last 7d" : "last 30d",
+            tokensFormatted: TokenUsageManager.formatCompact(tokens),
+            costFormatted: TokenUsageManager.formatUSD(cost),
+            streakDays: max(tokenManager.streakDays, tokens > 0 ? 1 : 0),
+            rankLabel: rankIdx,
+            modelLabel: model,
+            accent: accentColor
+        )
+        .environment(\.colorScheme, .dark)
+
+        let renderer = ImageRenderer(content: card)
+        renderer.proposedSize = ProposedViewSize(width: 420, height: 210)
+        renderer.scale = 2.0
+
+        var wroteClipboard = false
+        if let cgImage = renderer.cgImage {
+            let rep = NSBitmapImageRep(cgImage: cgImage)
+            if let pngData = rep.representation(using: .png, properties: [:]) {
+                let pb = NSPasteboard.general
+                pb.clearContents()
+                pb.declareTypes([.png, .tiff], owner: nil)
+                pb.setData(pngData, forType: .png)
+                if let tiffData = rep.tiffRepresentation {
+                    pb.setData(tiffData, forType: .tiff)
+                }
+                wroteClipboard = true
+            }
+        }
+        if !wroteClipboard, let nsImage = renderer.nsImage {
+            NSPasteboard.general.clearContents()
+            wroteClipboard = NSPasteboard.general.writeObjects([nsImage])
+        }
+
+        if wroteClipboard {
+            withAnimation(.easeInOut(duration: 0.18)) {
+                copiedShareCard = true
+            }
+            Task { @MainActor in
+                try? await Task.sleep(for: .seconds(2.0))
+                withAnimation(.easeInOut(duration: 0.2)) {
+                    copiedShareCard = false
                 }
             }
         }
+    }
+}
+
+private struct ShareStatsCard: View {
+    let header: String
+    let windowLabel: String
+    let tokensFormatted: String
+    let costFormatted: String
+    let streakDays: Int
+    let rankLabel: String
+    let modelLabel: String
+    let accent: Color
+
+    private static let dateFormatter: DateFormatter = {
+        let f = DateFormatter()
+        f.dateFormat = "MMM d, yyyy"
+        return f
+    }()
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            HStack {
+                Text(header)
+                    .font(.system(size: 12.5, weight: .semibold))
+                    .foregroundStyle(.white.opacity(0.92))
+                Spacer()
+                Text(Self.dateFormatter.string(from: Date()))
+                    .font(.system(size: 11.5, weight: .medium))
+                    .foregroundStyle(.white.opacity(0.45))
+            }
+
+            Spacer(minLength: 14)
+
+            Text(tokensFormatted)
+                .font(.system(size: 36, weight: .bold))
+                .monospacedDigit()
+                .tracking(-1.0)
+                .foregroundStyle(.white)
+
+            Text("tokens burned \(windowLabel) · \(modelLabel)")
+                .font(.system(size: 12, weight: .medium))
+                .foregroundStyle(.white.opacity(0.5))
+                .padding(.top, 3)
+
+            Spacer(minLength: 16)
+
+            Rectangle()
+                .fill(Color.white.opacity(0.08))
+                .frame(height: 0.75)
+
+            HStack {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text("EST. SPEND")
+                        .font(.system(size: 9.5, weight: .semibold))
+                        .foregroundStyle(.white.opacity(0.42))
+                    Text(costFormatted)
+                        .font(.system(size: 14, weight: .semibold))
+                        .monospacedDigit()
+                        .foregroundStyle(Color(red: 0.20, green: 0.83, blue: 0.60))
+                }
+                Spacer()
+                VStack(alignment: .leading, spacing: 2) {
+                    Text("STREAK")
+                        .font(.system(size: 9.5, weight: .semibold))
+                        .foregroundStyle(.white.opacity(0.42))
+                    Text("\(streakDays)d")
+                        .font(.system(size: 14, weight: .semibold))
+                        .monospacedDigit()
+                        .foregroundStyle(.white.opacity(0.92))
+                }
+                Spacer()
+                VStack(alignment: .trailing, spacing: 2) {
+                    Text("RANK")
+                        .font(.system(size: 9.5, weight: .semibold))
+                        .foregroundStyle(.white.opacity(0.42))
+                    Text(rankLabel)
+                        .font(.system(size: 14, weight: .semibold))
+                        .monospacedDigit()
+                        .foregroundStyle(accent)
+                }
+            }
+            .padding(.top, 12)
+        }
+        .padding(20)
+        .frame(width: 420, height: 210)
+        .background(
+            ZStack {
+                Color(red: 0.043, green: 0.047, blue: 0.063)
+                RadialGradient(
+                    colors: [accent.opacity(0.22), .clear],
+                    center: .topTrailing,
+                    startRadius: 0,
+                    endRadius: 240
+                )
+            }
+        )
+        .clipShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
+        .overlay(
+            RoundedRectangle(cornerRadius: 18, style: .continuous)
+                .stroke(Color.white.opacity(0.16), lineWidth: 0.75)
+        )
     }
 }
